@@ -17,6 +17,6 @@ jobs:
           git checkout -q --detach FETCH_HEAD
       - name: Check GitHub Linguist classification
         run: |
-          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo ghcr.io/github-linguist/linguist:latest github-linguist --json > "$RUNNER_TEMP/languages.json"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network none -v "$PWD:/repo:ro" -w /repo ghcr.io/github-linguist/linguist@sha256:0cf12f43244b755c3c6cf19ee41db47afe2417649a7e92b4bfe5025e6fe7cd24 github-linguist --json > "$RUNNER_TEMP/languages.json"
           jq . "$RUNNER_TEMP/languages.json" | tee -a "$GITHUB_STEP_SUMMARY"
           jq -e '.Rust.size > 0 and (.Rust.size == ([.[].size] | max))' "$RUNNER_TEMP/languages.json"
