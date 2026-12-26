@@ -372,6 +372,14 @@ impl Glass {
         fade(&self.root, Some(0.0), 1.0, time, Duration::ZERO)?;
         zoom(&self.root, Some(0.93), 1.0, time)
     }
+    /// Spatial motion may overshoot slightly. Opacity stays on a monotone curve.
+    pub fn spring_in(&self, from: (f32, f32), time: Duration, spring: Spring) -> Result<()> {
+        self.show()?;
+        self.root.SetCenterPoint(Vector3 { X: from.0, Y: from.1, Z: 0.0 })?;
+        fade(&self.root, Some(0.0), 1.0, time, Duration::ZERO)?;
+        go(&self.root, h!("Scale.X"), Some(0.92), 1.0, Some(spring), Duration::ZERO)?;
+        go(&self.root, h!("Scale.Y"), Some(0.82), 1.0, Some(spring), Duration::ZERO)
+    }
     pub fn pop_out(&self, time: Duration) -> Result<()> {
         if time.is_zero() || !self.visible() {
             return self.hide();

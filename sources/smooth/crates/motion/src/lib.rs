@@ -133,6 +133,7 @@ pub enum Speed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Motion {
     pub style: Style,
+    pub expressive: bool,
     pub speed: Speed,
     /// Windows' "Animation effects" is off: everything arrives at once.
     pub reduced: bool,
@@ -162,15 +163,15 @@ impl Motion {
     }
     /// The pill growing into a panel, an island opening.
     pub fn panel(&self) -> Option<Spring> {
-        self.spring(15.0, 0.78)
+        if self.expressive { self.spring(19.5, 0.80) } else { self.spring(15.0, 0.78) }
     }
     /// Shrinking back never overshoots: a bounce on the way out reads as a glitch.
     pub fn retreat(&self) -> Option<Spring> {
-        self.spring(19.0, 1.0)
+        self.spring(if self.expressive { 26.5 } else { 19.0 }, 1.0)
     }
     /// Selection rings, dragged things finding their place, icon magnification.
     pub fn follow(&self) -> Option<Spring> {
-        self.spring(22.0, 0.82)
+        if self.expressive { self.spring(26.5, 0.88) } else { self.spring(22.0, 0.82) }
     }
     pub fn content_in(&self) -> Duration {
         self.time(150.0)
@@ -184,7 +185,10 @@ impl Motion {
     /// Coming over the edge of the screen. `near` is 1 at the pointer and falls to 0 far from it:
     /// what is close swings the most, so the bar looks fullest where the pointer is.
     pub fn emerge(&self, near: f32) -> Option<Spring> {
-        self.spring(23.0 + 4.0 * near, 0.78 - 0.24 * near)
+        let near = near.clamp(0.0, 1.0);
+        // Keep Expressive's spatial wave, but avoid the exaggerated 13% icon rebound.
+        let damping = if self.expressive { 0.80 - 0.08 * near } else { 0.78 - 0.24 * near };
+        self.spring(23.0 + 4.0 * near, damping)
     }
     /// Going back over it.
     pub fn sink(&self) -> Option<Spring> {
@@ -196,7 +200,7 @@ impl Motion {
     }
     /// Something small that was let go, or has just appeared.
     pub fn bounce(&self) -> Option<Spring> {
-        self.spring(25.0, 0.42)
+        if self.expressive { self.spring(37.4, 0.72) } else { self.spring(25.0, 0.42) }
     }
     /// What hangs on the pointer swings back.
     pub fn swing(&self) -> Option<Spring> {
@@ -207,7 +211,7 @@ impl Motion {
         if self.style == Style::Calm {
             Duration::ZERO
         } else {
-            self.time(520.0)
+            self.time(if self.expressive { 340.0 } else { 520.0 })
         }
     }
     /// Light spreading from a click.
@@ -224,12 +228,30 @@ impl Motion {
     }
     /// Hover and press feedback drawn by the app itself.
     pub fn feedback(&self) -> Option<Spring> {
-        self.spring(32.0, 1.0)
+        self.spring(if self.expressive { 44.0 } else { 32.0 }, 1.0)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn expressive_lands_and_honours_accessibility() {
+        use super::*;
+        let m = Motion { expressive: true, ..Default::default() };
+        let open = m.panel().unwrap();
+        assert!(m.feedback().unwrap().omega > m.follow().unwrap().omega);
+        assert!(m.follow().unwrap().omega > open.omega);
+        assert!((0.01..0.03).contains(&open.overshoot()));
+        assert!(m.retreat().unwrap().overshoot() == 0.0);
+        assert!(m.emerge(1.0).unwrap().overshoot() < 0.04);
+        assert!(m.emerge(1.0).unwrap().overshoot() > m.emerge(0.0).unwrap().overshoot());
+        let calm = Motion { style: Style::Calm, ..m };
+        assert_eq!(calm.bounce().unwrap().overshoot(), 0.0);
+        let off = Motion { reduced: true, ..m };
+        assert!([off.panel(), off.follow(), off.feedback(), off.bounce()].iter().all(Option::is_none));
+        assert!(off.popover().is_zero());
+    }
+
     use super::*;
 
     #[test]
@@ -262,6 +284,28 @@ mod tests {
         a.go(mid, 20.0, Some(Spring::new(19.0, 1.0)));
         let (x2, v2) = a.at(mid);
         assert!((x - x2).abs() < 1e-3 && (v - v2).abs() < 1e-2 && v > 0.0);
+    }
+
+    #[test]
+    fn rapid_reversals_keep_position_and_velocity() {
+        for speed in [Speed::Relaxed, Speed::Normal, Speed::Snappy] {
+            for style in [Style::Springy, Style::Calm] {
+                let m = Motion { expressive: true, speed, style, reduced: false };
+                for gap in 1..=250 {
+                    let mut a = Animated::new(0.0);
+                    let mut now = Instant::now();
+                    for i in 0..10 {
+                        let (x, v) = a.at(now);
+                        let opening = i % 2 == 0;
+                        a.go(now, if opening { 1.0 } else { 0.0 }, if opening { m.panel() } else { m.retreat() });
+                        let (after, speed) = a.at(now);
+                        assert!((x - after).abs() < 0.0001 && (v - speed).abs() < 0.002);
+                        now += Duration::from_millis(gap);
+                    }
+                    assert!(a.value(now + Duration::from_secs(2)).abs() < 0.0001);
+                }
+            }
+        }
     }
 
     #[test]

@@ -423,7 +423,12 @@ impl Overlay {
                         _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
-                    s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
+                    let origin = (at.0 * self.scale, at.1 * self.scale);
+                    if let Some(spring) = motion.panel().filter(|_| motion.expressive && !matches!(p.what, What::Tip(_) | What::Switcher)) {
+                        s.glass.spring_in(origin, time, spring)?;
+                    } else {
+                        s.glass.pop_in(origin, time)?;
+                    }
                     *slot = Some(s);
                 }
                 (Some(_), None) => {
@@ -551,7 +556,7 @@ impl Overlay {
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(&s.what, s.rect.h) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, &s.what, s.rect.h) * k) as i32));
         }
         if v != self.region {
             win::region(self.input, &v);

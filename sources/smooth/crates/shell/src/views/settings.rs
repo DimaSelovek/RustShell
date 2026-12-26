@@ -1,5 +1,6 @@
 //! Settings. Each page is a list of rows; every change applies at once.
 use super::bar::{limit, utc};
+use super::expressive as ex;
 use super::welcome::mark;
 use crate::state::*;
 use crate::ui::*;
@@ -37,45 +38,68 @@ pub fn draw(ui: &mut Ui, p: Page) {
     let c = ui.c;
     let mut a = ui.p.area();
     let rail = a.cut_left(NAV);
-    if c.material {
-        ui.p.fill(rail.inset(6.0, 6.0), 23.0, c.card);
-    }
+    let tone = ex::pastel(c, match p {
+        Page::General | Page::Keys | Page::Privacy => ex::BLUE,
+        Page::Bar | Page::Home | Page::Feeds => ex::MINT,
+        Page::Look | Page::Alerts => ex::LILAC,
+        _ => ex::PEACH,
+    });
     let mut nav = rail.inset(12.0, 14.0);
-    let mut top = nav.cut_top(46.0);
+    let mut top = nav.cut_top(if c.material { 62.0 } else { 46.0 });
     top.cut_left(8.0);
-    mark(ui, top.cut_left(22.0).center(20.0, 20.0));
+    if c.material {
+        let b = top.cut_left(42.0).center(42.0, 42.0);
+        ex::leaf(ui, b);
+    } else {
+        mark(ui, top.cut_left(22.0).center(20.0, 20.0));
+    }
     top.cut_left(10.0);
-    ui.text("RustShell", top, if c.material { 18.0 } else { 15.0 }, 600, c.text);
+    ui.text("RustShell", top, if c.material { 20.0 } else { 15.0 }, 600, c.text);
     nav.cut_top(6.0);
     for x in Page::ALL {
-        let r = nav.cut_top(40.0).inset(0.0, 1.5);
+        let r = nav.cut_top(if c.material { ((rail.h - 96.0) / Page::ALL.len() as f32).min(45.0) } else { 40.0 }).inset(0.0, 1.5);
         let on = x == p;
         let (gl, name) = page(x);
         if on {
             if c.material {
-                ui.p.fill(r, r.h * 0.5, c.raised);
+                ui.p.fill(r, r.h * 0.5, tone);
             } else {
                 ui.out.ring = Some((r, 12.0));
             }
         }
         ui.spot(r, name, if c.material { r.h * 0.5 } else { 12.0 }, Act::Open(What::Settings(x))).role = Role::Radio(on);
         let mut q = r.inset(11.0, 0.0);
-        ui.p.icon(gl, q.cut_left(18.0), 15.0, if on { c.accent } else { c.dim });
+        ui.p.icon(gl, q.cut_left(18.0), 15.0, if on && c.material { ex::ink() } else if on { c.accent } else { c.dim });
         q.cut_left(11.0);
-        ui.text(name, q, 13.0, if on { 600 } else { 400 }, c.text);
+        ui.text(name, q, 13.0, if on { 600 } else { 400 }, if on && c.material { ex::ink() } else { c.text });
         if x == Page::About && ui.st.update.newer().is_some() {
             ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
         }
     }
     if !c.material { ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line); }
-    let mut a = a.inset(26.0, 16.0);
-    let mut head = a.cut_top(42.0);
-    ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
-    ui.text(page(p).1, head, if c.material { 25.0 } else { 20.0 }, 600, c.text);
+    let mut a = a.inset(if c.material { 16.0 } else { 26.0 }, 16.0);
+    if c.material {
+        let mut head = a.cut_top(70.0);
+        ui.p.fill(head, 24.0, tone);
+        head.cut_left(12.0);
+        let b = head.cut_left(50.0);
+        ui.p.bloom(b.cx(), b.cy(), 25.0, 8, ex::ink());
+        ui.p.icon(page(p).0, b, 21.0, tone);
+        head.cut_left(12.0);
+        let close = head.cut_right(62.0).center(38.0, 38.0);
+        ui.p.circle(close.cx(), close.cy(), 19.0, ex::ink().alpha(0.10));
+        ui.p.icon(g::CLOSE, close, 15.0, ex::ink());
+        ui.spot(close, tr("Close"), 19.0, Act::Close);
+        ui.text(page(p).1, head, 26.0, 600, ex::ink());
+    } else {
+        let mut head = a.cut_top(42.0);
+        ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
+        ui.text(page(p).1, head, 20.0, 600, c.text);
+    }
     a.cut_top(8.0);
     // Measure the page by laying it out without painting.
     let h = {
-        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true };
+        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true, previous: None };
         rows(&mut l, p);
         1e5 - l.a.h
     };
@@ -84,13 +108,14 @@ pub fn draw(ui: &mut Ui, p: Page) {
 
 pub fn body(ui: &mut Ui, p: Page) {
     let a = ui.p.area();
-    rows(&mut List { ui, a, dry: false }, p);
+    rows(&mut List { ui, a, dry: false, previous: None }, p);
 }
 
 struct List<'u, 'a, 'p> {
     ui: &'u mut Ui<'a, 'p>,
     a: Rect,
     dry: bool,
+    previous: Option<Rect>,
 }
 
 type Pick<'x> = (&'x str, bool, Change);
@@ -103,7 +128,7 @@ impl List<'_, '_, '_> {
         let c = self.ui.c;
         for ((design, name, sub), r) in [
             (Design::Liquid, "Liquid", tr("Glass")),
-            (Design::Material, "Material", tr("Tonal surfaces")),
+            (Design::Material, "Material", if c.material { "Expressive" } else { tr("Tonal surfaces") }),
         ].into_iter().zip(row.columns(2, 10.0)) {
             let on = self.ui.st.cfg.look.design == design;
             let mat = design == Design::Material;
@@ -146,7 +171,7 @@ impl List<'_, '_, '_> {
         self.a.cut_top(8.0);
         let r = self.a.cut_top(28.0);
         if !self.dry {
-            self.ui.text(s, r.inset(4.0, 0.0), 12.5, 600, if self.ui.c.material { self.ui.c.accent } else { self.ui.c.dim });
+            self.ui.text(s, r.inset(if self.ui.c.material { 7.0 } else { 4.0 }, 0.0), if self.ui.c.material { 14.0 } else { 12.5 }, 600, if self.ui.c.material { self.ui.c.accent } else { self.ui.c.dim });
         }
     }
     /// Inline controls use the padded content area. A switch uses the entire card.
@@ -154,18 +179,23 @@ impl List<'_, '_, '_> {
         self.card(title, sub, ctl).map(|r| r.inset(ROW_PAD, 0.0))
     }
     fn card(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
-        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 62.0 }).inset(0.0, 3.0);
+        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 62.0 }).inset(0.0, if self.ui.c.material { 1.0 } else { 3.0 });
         if self.dry {
             return None;
         }
         let c = self.ui.c;
-        self.ui.p.fill(r, ROW_RADIUS, c.card);
+        if c.material {
+            ex::row(self.ui, r, self.previous);
+            self.previous = Some(r);
+        } else {
+            self.ui.p.fill(r, ROW_RADIUS, c.card);
+        }
         let q = r.inset(ROW_PAD, 0.0);
         let w = q.w - ctl - 14.0;
         if sub.is_empty() {
-            self.ui.text(title, rect(q.x, q.y, w, q.h), 13.5, 400, c.text);
+            self.ui.text(title, rect(q.x, q.y, w, q.h), if c.material { 14.5 } else { 13.5 }, 400, c.text);
         } else {
-            self.ui.text(title, rect(q.x, q.y + 9.0, w, 20.0), 13.5, 400, c.text);
+            self.ui.text(title, rect(q.x, q.y + 9.0, w, 20.0), if c.material { 14.5 } else { 13.5 }, 400, c.text);
             self.ui.text(sub, rect(q.x, q.y + 29.0, w, 18.0), 12.0, 400, c.faint);
         }
         Some(r)
@@ -530,7 +560,7 @@ fn accent(l: &mut List) {
         };
         let own = st.look.accent.filter(|_| *hex == "windows").map(|c| smooth_core::color::readable(smooth_core::color::rgb(c)));
         let col = own.or(smooth_core::color::Color::parse(hex)).unwrap_or(st.accent);
-        l.ui.p.circle(r.cx(), r.cy(), 10.0, col);
+        if c.material && *hex == cur { l.ui.p.bloom(r.cx(), r.cy(), 11.0, 8, col); } else { l.ui.p.circle(r.cx(), r.cy(), 10.0, col); }
         if !letter.is_empty() {
             l.ui.center(letter, r, 11.0, 600, smooth_core::color::rgb(0x101014));
         }

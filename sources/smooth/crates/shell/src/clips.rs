@@ -237,7 +237,12 @@ impl App {
             StashKind::Image(p) => std::fs::read(p).ok().map(clipboard::Clip::Png),
         };
         match clip {
-            Some(c) => clipboard::write(self.link_host(), &c),
+            Some(c) => {
+                if clipboard::write(self.link_host(), &c) { true } else {
+                    self.say(tr("That did not work"), tr("Clipboard is busy"));
+                    false
+                }
+            }
             None => {
                 self.say(tr("It is no longer there"), tr("The file was moved or deleted"));
                 false

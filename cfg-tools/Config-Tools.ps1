@@ -41,7 +41,7 @@ if($Action -eq 'Export'){
  if($map.Count -eq 0){throw 'No portable settings found.'}
  if(Test-Path -LiteralPath $File){$File=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($File))) ('RustShell-export-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.cfg')}
  $out=[Collections.Generic.List[string]]::new()
- $out.Add('# RustShell 0.3.4 portable settings; personal data excluded.')
+ $out.Add('# RustShell 0.3.5 portable settings; personal data excluded.')
  foreach($section in $map.Keys){$out.Add('');$out.Add("[$section]");foreach($key in $map[$section].Keys){$out.Add("$key = $($map[$section][$key])")}}
  [IO.File]::WriteAllLines($File,$out,[Text.UTF8Encoding]::new($false))
  Write-Host "Exported: $File"

@@ -2,7 +2,7 @@
 use crate::app::{App, Tick};
 use crate::state::{Act, Page, What};
 use crate::ui::{g, Kind, Ui};
-use crate::views::topic;
+use crate::views::{expressive as ex, topic};
 use smooth_core::{config::Island, Rect};
 use smooth_platform::files::Hit;
 use std::{io, path::Path, process::Command, rc::Rc};
@@ -72,30 +72,61 @@ impl App {
 pub fn draw(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let cfg = &st.cfg.general;
-    let mut head = a.cut_top(30.0);
-    ui.icon_button(head.cut_right(30.0), g::CLOSE, "Закрыть", Act::Close);
-    ui.text("RustShell", head.cut_left(101.0), 21.0, 650, c.text);
     if c.material {
-        let badge = head.cut_left(86.0).center(80.0, 24.0);
-        ui.p.fill(badge, 12.0, c.raised);
-        ui.center("Material", badge, 12.0, 600, c.text);
+        let mut head = a.cut_top(42.0);
+        ex::leaf(ui, head.cut_left(42.0));
+        head.cut_left(10.0);
+        ui.text("RustShell", head.cut_left(118.0), 23.0, 650, c.text);
+        let b = head.cut_right(36.0).center(36.0, 36.0);
+        ui.p.circle(b.cx(), b.cy(), 18.0, c.card);
+        ui.icon_button(b, g::CLOSE, "Закрыть", Act::Close);
+        ui.text(concat!("Material  ·  ", env!("CARGO_PKG_VERSION")), head, 12.0, 500, c.dim);
+        a.cut_top(8.0);
+        let actions = [
+            (g::FOLDER, "Файлы", ex::BLUE, Act::Tool(Tool::Explorer)),
+            (g::APPS, "Пуск", ex::MINT, Act::Open(What::Start)),
+            (g::CPU, "Процессы", ex::LILAC, Act::Tool(Tool::Tasks)),
+        ];
+        for (r, (icon, name, tone, act)) in a.cut_top(60.0).columns(3, 5.0).into_iter().zip(actions) {
+            let radius = if icon == g::APPS { 30.0 } else { 17.0 };
+            ui.p.fill(r, radius, ex::pastel(c, tone));
+            ui.p.icon(icon, r.center(r.w, 24.0).offset(0.0, -10.0), 19.0, ex::ink());
+            ui.center(name, r.center(r.w, 20.0).offset(0.0, 12.0), 13.0, 600, ex::ink());
+            ui.spot(r, name, radius, act);
+        }
+        a.cut_top(9.0);
     } else {
+        let mut head = a.cut_top(30.0);
+        ui.icon_button(head.cut_right(30.0), g::CLOSE, "Закрыть", Act::Close);
+        ui.text("RustShell", head.cut_left(101.0), 21.0, 650, c.text);
         ui.text(concat!(env!("CARGO_PKG_VERSION"), "  /  ТЕСТ"), head, 11.0, 600, c.dim);
+        a.cut_top(13.0);
+        let buttons = a.cut_top(40.0).columns(3, 7.0);
+        ui.button(buttons[0], Some(g::FOLDER), "Файлы", Kind::Normal, Act::Tool(Tool::Explorer));
+        ui.button(buttons[1], Some(g::APPS), "Пуск", Kind::Primary, Act::Open(What::Start));
+        ui.button(buttons[2], Some(g::CPU), "Процессы", Kind::Normal, Act::Tool(Tool::Tasks));
+        a.cut_top(14.0);
     }
-    a.cut_top(13.0);
-    let buttons = a.cut_top(40.0).columns(3, 7.0);
-    ui.button(buttons[0], Some(g::FOLDER), "Файлы", Kind::Normal, Act::Tool(Tool::Explorer));
-    ui.button(buttons[1], Some(g::APPS), "Пуск", Kind::Primary, Act::Open(What::Start));
-    ui.button(buttons[2], Some(g::CPU), "Процессы", Kind::Normal, Act::Tool(Tool::Tasks));
-    a.cut_top(14.0);
     if st.preview {
         let r = a.cut_top(48.0);
         ui.card(r);
         ui.center("Режим просмотра · управление у Windows", r, 13.0, 500, c.dim);
     } else {
-        let card = a.cut_top(286.0);
-        ui.card(card);
-        let mut area = card.inset(0.0, 7.0);
+        let mut area = if c.material {
+            a.cut_top(288.0)
+        } else {
+            let card = a.cut_top(286.0);
+            ui.card(card);
+            card.inset(0.0, 7.0)
+        };
+        let mut previous = None;
+        let mut next_row = |ui: &Ui| {
+            if !c.material { return area.cut_top(34.0); }
+            let r = area.cut_top(36.0).inset(0.0, 1.0);
+            ex::row(ui, r, previous);
+            previous = Some(r);
+            r
+        };
         for (glyph, name, key, on, set) in [
             (g::APPS, "Меню «Пуск»", "Win", cfg.win_key, (|g: &mut smooth_core::config::General| g.win_key ^= true) as fn(&mut smooth_core::config::General)),
             (g::WINDOW, "Скрыть панель Windows", "", cfg.replace_taskbar, |g| g.replace_taskbar ^= true),
@@ -104,7 +135,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             (g::CPU, "Диспетчер задач", "Ctrl+Shift+Esc", cfg.task_manager_key, |g| g.task_manager_key ^= true),
             (g::HOME, "Приветствие", "", cfg.greeting, |g| g.greeting ^= true),
         ] {
-            let r = area.cut_top(34.0);
+            let r = next_row(ui);
             let mut line = r.inset(14.0, 0.0);
             ui.p.icon(glyph, line.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
             line.cut_left(8.0);
@@ -117,7 +148,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             (g::POWER, "Автозапуск", st.autostart, Act::Autostart(!st.autostart)),
             (g::DOWNLOAD, "Автообновление", cfg.auto_update, Act::Set(Rc::new(|c| c.general.auto_update ^= true))),
         ] {
-            let r = area.cut_top(34.0);
+            let r = next_row(ui);
             let mut line = r.inset(14.0, 0.0);
             ui.p.icon(glyph, line.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
             line.cut_left(8.0);
@@ -126,10 +157,10 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             ui.toggle(r, 14.0, 12.0, on, name, act);
         }
     }
-    a.cut_top(14.0);
+    a.cut_top(if c.material { 8.0 } else { 14.0 });
     let card = a.cut_top(180.0);
     if c.material {
-        ui.p.fill(card, 22.0, c.solid.mix(c.good, 0.10));
+        ui.p.fill(card, 20.0, c.card.mix(c.good, 0.09));
     } else {
         ui.card(card);
     }
@@ -159,9 +190,9 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
         ui.right(text, r.cut_right(83.0), 12.5, 600, color);
         ui.text(label, r, 13.0, 400, c.text);
     }
-    a.cut_top(14.0);
+    a.cut_top(if c.material { 8.0 } else { 14.0 });
     let [left, right] = a.cut_top(36.0).columns(2, 8.0).try_into().unwrap();
-    ui.button(left, Some(g::SETTINGS), "Настройки", Kind::Quiet, Act::Open(What::Settings(Page::General)));
+    ui.button(left, Some(g::SETTINGS), "Настройки", if c.material { Kind::Primary } else { Kind::Quiet }, Act::Open(What::Settings(Page::General)));
     ui.button(right, Some(g::POWER), "Выйти из RustShell", Kind::Quiet, Act::Quit);
 }
 

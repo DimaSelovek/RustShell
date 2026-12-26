@@ -138,9 +138,23 @@ pub enum Session {
 /// A change to the settings.
 pub type Change = Rc<dyn Fn(&mut Config)>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum SearchScope {
+    #[default]
+    All,
+    Apps,
+    Files,
+    Web,
+}
+
+impl SearchScope {
+    pub fn files(self) -> bool { matches!(self, Self::All | Self::Files) }
+}
+
 /// What happens when something is clicked.
 #[derive(Clone)]
 pub enum Act {
+    Scope(SearchScope),
     ToggleDesktop,
     Tool(crate::rustshell::Tool),
     None,
@@ -408,6 +422,7 @@ pub struct State {
     pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
+    pub scope: SearchScope,
     pub results: Vec<Hit>,
     /// What the list of copied things shows, and which part of them.
     pub clips: Vec<u64>,
@@ -493,6 +508,7 @@ impl State {
             month: false,
             drafts: Default::default(),
             field: None,
+            scope: SearchScope::All,
             results: vec![],
             clips: vec![],
             sort: Sort::All,

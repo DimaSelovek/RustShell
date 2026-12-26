@@ -1,6 +1,7 @@
 //! What each piece of glass shows. Views only read the state; clicking returns an `Act`.
 pub mod bar;
 pub mod clips;
+pub(crate) mod expressive;
 pub mod home;
 pub mod menu;
 pub mod quick;
@@ -147,7 +148,7 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Home => ("home".into(), format!("{:?}", st.tab)),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
         // The results are chrome, not a list, and the panel changes size: a page change.
-        What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), String::new()),
+        What::Start => (format!("start{}", st.draft(Field::Search).is_empty()), format!("{:?}", st.scope)),
         What::Update => (format!("update{:?}", std::mem::discriminant(&st.update.stage)), String::new()),
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
         w => (format!("{w:?}"), String::new()),
@@ -186,7 +187,15 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 }
 
 /// Corner radius of the glass.
-pub fn radius(w: &What, h: f32) -> f32 {
+pub fn radius(st: &State, w: &What, h: f32) -> f32 {
+    if st.pal.material {
+        match w {
+            What::Island(_) => return h * 0.5,
+            What::Home | What::Quick(_) | What::Widget(_) => return 20.0,
+            What::Start | What::Settings(_) => return 30.0,
+            _ => {}
+        }
+    }
     match w {
         What::Island(_) => (h / 2.0).min(24.0),
         What::Menu(_) => 18.0,

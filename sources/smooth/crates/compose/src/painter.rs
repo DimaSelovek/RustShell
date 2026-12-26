@@ -259,6 +259,27 @@ impl<'a> Painter<'a> {
             Some(g)
         }
     }
+    /// A scalloped medallion. The radius includes the tips of the lobes.
+    pub fn bloom(&self, x: f32, y: f32, radius: f32, lobes: u8, col: Color) {
+        let n = usize::from(lobes.clamp(4, 16));
+        let steps = 16 * n;
+        let point = |i: usize| {
+            let a = std::f32::consts::TAU * i as f32 / steps as f32;
+            let depth = if n == 4 { 0.125 } else { 0.055 };
+            let r = radius * (1.0 - depth + depth * (a * n as f32).cos());
+            v2(x + a.cos() * r, y + a.sin() * r)
+        };
+        let path = self.path(|s| unsafe {
+            s.BeginFigure(point(0), D2D1_FIGURE_BEGIN_FILLED);
+            for i in 1..steps {
+                s.AddLine(point(i));
+            }
+            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+        if let (Some(path), Some(b)) = (path, self.brush(col)) {
+            unsafe { self.dc.FillGeometry(&path, &b, None) }
+        }
+    }
     /// An arc from twelve o'clock, clockwise; `from` and `to` in 0..=1.
     #[allow(clippy::too_many_arguments)]
     pub fn arc(&self, x: f32, y: f32, radius: f32, width: f32, from: f32, to: f32, col: Color) {

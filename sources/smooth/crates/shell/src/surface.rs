@@ -4,7 +4,7 @@ use crate::state::{Field, State, What};
 use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, scale, zoom};
-use smooth_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, Wave};
+use smooth_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, SeekWave, Wave};
 use smooth_compose::play;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
 use smooth_core::color::Color;
@@ -44,12 +44,44 @@ pub enum Place {
     Body(usize),
 }
 
+/// Independent switch thumbs, so flipping a switch needs no frame-by-frame repaint.
+#[derive(Default)]
+struct Knobs(Vec<(Frame, Color)>);
+
+impl Knobs {
+    fn sync(&mut self, cx: &Cx, host: &ContainerVisual, size: (f32, f32), out: &Out) -> Result<()> {
+        if self.0.is_empty() && out.knobs.is_empty() { return Ok(()); }
+        let kids = host.Children()?;
+        while self.0.len() > out.knobs.len() {
+            if let Some((frame, _)) = self.0.pop() { kids.Remove(&frame.visual)?; }
+        }
+        for (i, &(r, col)) in out.knobs.iter().enumerate() {
+            if i == self.0.len() {
+                let frame = Frame::new(cx.gfx, size, 0.0, col)?;
+                kids.InsertAtTop(&frame.visual)?;
+                self.0.push((frame, col));
+            }
+            let (frame, old) = &mut self.0[i];
+            if *old != col {
+                frame.color(cx.gfx, col)?;
+                *old = col;
+            }
+            let b = px(r, cx.scale);
+            let spring = cx.motion.bounce().filter(|_| frame.at().is_some_and(|a|
+                (a.cy() - b.cy()).abs() < cx.scale && (a.cx() - b.cx()).abs() < 24.0 * cx.scale));
+            frame.go(b, b.h / 2.0, spring, Duration::ZERO)?;
+        }
+        Ok(())
+    }
+}
+
 /// The scrolled part. It is painted in strips, and only the ones near the view exist.
 struct Body {
     clip: ContainerVisual,
     scroller: ContainerVisual,
     strips: BTreeMap<i32, Layer>,
     hover: Frame,
+    knobs: Knobs,
     ring: Option<Frame>,
     focus: Option<Frame>,
     caret: Option<Caret>,
@@ -78,7 +110,7 @@ impl Body {
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
-        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
+        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, knobs: Knobs::default(), ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
         let k = cx.scale;
@@ -108,6 +140,7 @@ impl Body {
             l.paint(self.area.w, h, k, |p| {
                 p.inner(rect(0.0, -y, self.area.w, self.total), |p| {
                     let mut ui = Ui::new(p, cx.st, cx.ctx);
+                    ui.live = cx.motion.expressive && !cx.motion.reduced;
                     views::body(&mut ui, w);
                     *out = ui.out;
                 })
@@ -121,6 +154,7 @@ impl Body {
                 kids.InsertAtBottom(&l.visual)?;
             }
         }
+        self.knobs.sync(cx, &self.scroller, (self.area.w * k, self.total * k), &self.out)?;
         match self.out.ring {
             Some((r, q)) => {
                 if self.ring.is_none() {
@@ -233,10 +267,12 @@ pub struct Page {
     size: Rect,
     body: Option<Body>,
     hover: Option<Frame>,
+    knobs: Knobs,
     ring: Option<Frame>,
     focus: Option<Frame>,
     caret: Option<Caret>,
     wave: Option<(Rect, Color, Wave)>,
+    seek_wave: Option<(Rect, Color, SeekWave)>,
     marquee: Option<(Rect, String, Marquee)>,
     sprites: HashMap<String, Live>,
     /// On their way out: from where to take them, and when.
@@ -262,10 +298,12 @@ impl Page {
             size: Rect::default(),
             body: None,
             hover: None,
+            knobs: Knobs::default(),
             ring: None,
             focus: None,
             caret: None,
             wave: None,
+            seek_wave: None,
             marquee: None,
             sprites: HashMap::new(),
             gone: vec![],
@@ -306,10 +344,12 @@ impl Page {
         let mut out = Out::default();
         self.chrome.paint(at.w, at.h, k, |p| {
             let mut ui = Ui::new(p, cx.st, cx.ctx);
+            ui.live = cx.motion.expressive && !cx.motion.reduced;
             views::draw(&mut ui, w);
             out = ui.out;
         })?;
         self.out = out;
+        self.knobs.sync(cx, &self.root, (p.w, p.h), &self.out)?;
         self.parts(cx)?;
         self.sprites(cx)?;
         match self.out.body {
@@ -319,9 +359,14 @@ impl Page {
                     let mut b = Body::new(cx, &self.root, area, total)?;
                     if swap {
                         b.scroll = 0.0;
-                        fade(&b.clip, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
-                        if let Some(old) = was {
-                            self.retire(cx, old)?;
+                        if matches!(w, What::Home) {
+                            if let Some(old) = was { self.drop_part(&old.clip); }
+                        } else {
+                            fade(&b.clip, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
+                            if cx.motion.expressive {
+                                go(&b.clip, h!("Offset.Y"), Some((area.y + 14.0) * k), (area.y * k).round(), cx.motion.panel(), Duration::ZERO)?;
+                            }
+                            if let Some(old) = was { self.retire(cx, old)?; }
                         }
                     } else if let Some(old) = was {
                         self.drop_part(&old.clip);
@@ -336,7 +381,7 @@ impl Page {
             }
             None => {
                 if let Some(b) = self.body.take() {
-                    if swap {
+                    if swap && !matches!(w, What::Home) {
                         self.retire(cx, b)?;
                     } else {
                         self.drop_part(&b.clip);
@@ -393,6 +438,25 @@ impl Page {
             None => {
                 if let Some(w) = self.wave.take() {
                     self.drop_part(&w.2.visual);
+                }
+            }
+        }
+        match self.out.seek_wave {
+            Some((r, col, fraction)) => {
+                let r = px(r, k);
+                if self.seek_wave.as_ref().is_none_or(|(at, c, _)| *at != r || *c != col) {
+                    if let Some((_, _, wave)) = self.seek_wave.take() {
+                        self.drop_part(&wave.visual);
+                    }
+                    let wave = SeekWave::new(cx.gfx, r, k, col)?;
+                    kids.InsertAtTop(&wave.visual)?;
+                    self.seek_wave = Some((r, col, wave));
+                }
+                self.seek_wave.as_ref().unwrap().2.progress(fraction)?;
+            }
+            None => {
+                if let Some((_, _, wave)) = self.seek_wave.take() {
+                    self.drop_part(&wave.visual);
                 }
             }
         }
@@ -480,7 +544,7 @@ impl Page {
                     }
                     if fresh {
                         // It stands on the edge of the screen; the mark turns around its middle.
-                        let ground = if s.draw == Drawn::Mark { r.h / 2.0 } else { self.ground(cx, r.h) };
+                        let ground = if matches!(s.draw, Drawn::Mark | Drawn::Transport { .. }) { r.h / 2.0 } else { self.ground(cx, r.h) };
                         l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
                     }
                     if fresh && s.magnify {
@@ -580,8 +644,14 @@ impl Page {
             Place::Body(_) => self.body.as_ref().map(|b| &b.hover),
         };
         if let Some(f) = frame {
-            let (by, on) = if at.is_some() { (2.0 * k, cx.motion.feedback()) } else { (0.0, cx.motion.bounce()) };
+            let squeeze = if cx.motion.expressive { 3.5 } else { 2.0 };
+            let (by, on) = if at.is_some() { (squeeze * k, cx.motion.feedback()) } else { (0.0, cx.motion.bounce()) };
             f.squeeze(by, on)?;
+            if cx.motion.expressive {
+                if let Some((spring, q)) = on.zip(self.spot(p).and_then(|s| s.glow)) {
+                    f.round_to(if at.is_some() { q.min(8.0) } else { q } * k, spring)?;
+                }
+            }
         }
         let time = cx.motion.bloom();
         let Some(((x, y), (r, q))) = at.zip(self.spot(p).and_then(|s| Some((s.r, s.glow?)))).filter(|_| !time.is_zero()) else { return Ok(()) };
@@ -793,7 +863,7 @@ impl Surface {
         Ok(s)
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
-        Shape { rect: px(r, cx.scale), radius: views::radius(&self.what, r.h) * cx.scale }
+        Shape { rect: px(r, cx.scale), radius: views::radius(cx.st, &self.what, r.h) * cx.scale }
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {
@@ -832,7 +902,11 @@ impl Surface {
                     fade(v, Some(0.0), 1.0, into, out.mul_f32(0.5))?;
                     // It opens up together with the glass.
                     v.SetCenterPoint(Vector3 { X: next.size.w * ax, Y: next.size.h * ay, Z: 0.0 })?;
-                    zoom(v, Some(0.95), 1.0, into * 3)?;
+                    if cx.motion.expressive {
+                        scale(v, Some(0.91), 1.0, cx.motion.panel(), Duration::ZERO)?;
+                    } else {
+                        zoom(v, Some(0.95), 1.0, into * 3)?;
+                    }
                 }
             }
             let was = std::mem::replace(&mut self.page, next);

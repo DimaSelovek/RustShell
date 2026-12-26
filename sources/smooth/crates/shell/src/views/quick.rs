@@ -107,22 +107,24 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act: Act, more: Option<Act>) {
     let c = ui.c;
     let radius = if c.material && !on { r.h * 0.5 } else { 17.0 };
-    let active = if c.material { c.raised } else { c.accent.alpha(0.24) };
+    let active = if c.material { c.accent } else { c.accent.alpha(0.24) };
+    let fg = if c.material && on { c.on_accent } else { c.text };
+    let dim = if c.material && on { c.on_accent } else { c.dim };
     ui.p.fill(r, radius, if on { active } else { c.card });
     let s = ui.spot(r, &format!("{title}: {sub}"), radius, act);
     s.role = Role::Toggle(on);
     let mut a = r.inset(11.0, 0.0);
     let i = a.cut_left(36.0).center(36.0, 36.0);
-    ui.p.circle(i.cx(), i.cy(), 18.0, if on { c.accent } else { c.track });
+    ui.p.circle(i.cx(), i.cy(), 18.0, if c.material && on { fg.alpha(0.10) } else if on { c.accent } else { c.track });
     ui.p.icon(glyph, i, 16.0, if on { c.on_accent } else { c.text });
     a.cut_left(10.0);
     if let Some(m) = more {
         let b = a.cut_right(22.0);
-        ui.p.icon(g::RIGHT, b, 11.0, c.dim);
+        ui.p.icon(g::RIGHT, b, 11.0, dim);
         ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &format!("{title}: {}", tr("more")), 17.0, m);
     }
-    ui.text(title, rect(a.x, a.cy() - 18.0, a.w, 18.0), 13.0, 600, c.text);
-    ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, c.dim);
+    ui.text(title, rect(a.x, a.cy() - 18.0, a.w, 18.0), 13.0, 600, fg);
+    ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, dim);
 }
 
 fn small(ui: &mut Ui, r: Rect, glyph: char, label: &str, on: Option<bool>, act: Act) {

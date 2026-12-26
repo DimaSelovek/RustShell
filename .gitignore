@@ -22,5 +22,10 @@
 /RustShell-0.3.3/
 /RustShell-0.3.4/
 /RustShell-0.3.4-Material/
+/RustShell-0.3.4-Expressive/
 
 /sources/*/target/
+/RustShell-0.3.4-Expressive-Audit/
+/RustShell-0.3.5-Expressive/
+/.agents/
+/skills-lock.json

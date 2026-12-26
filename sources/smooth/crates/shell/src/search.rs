@@ -162,6 +162,12 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
     }
     let e = st.cfg.search.engine;
     v.push(hit(q, &format!("{} {}", tr("Search with"), e.name()), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(e.url(q)), 40));
+    v.retain(|hit| match st.scope {
+        SearchScope::All => true,
+        SearchScope::Files => false, // Files are supplied asynchronously.
+        SearchScope::Apps => matches!(hit.act, Act::Launch(_) | Act::Window(_)),
+        SearchScope::Web => matches!(&hit.act, Act::Url(url) if url.starts_with("https://") || url.starts_with("http://")),
+    });
     sort(&mut v);
     v
 }
@@ -171,7 +177,7 @@ pub fn sort(v: &mut [Hit]) {
 /// Recompute search results after the app list changed, keeping file hits that arrived earlier.
 pub fn refresh(st: &State, query: &str, previous: &[Hit]) -> Vec<Hit> {
     let mut v = results(st, query);
-    if !v.is_empty() {
+    if !query.trim().is_empty() && st.scope.files() {
         v.extend(previous.iter().filter(|h| matches!(h.icon, IconRef::File(_))).cloned());
         sort(&mut v);
     }
@@ -187,6 +193,23 @@ mod tests {
         st.apps = ["Notepad", "Notion", "Steam", "Calculator"].iter().map(|n| smooth_platform::apps::App { id: n.to_lowercase(), name: n.to_string(), ..Default::default() }).collect();
         st
     }
+    #[test]
+    fn material_filters_include_only_matching_results_after_refresh() {
+        let mut st = state();
+        let file = file_hit(&smooth_platform::files::Hit { name: "notes".into(), path: "notes.txt".into(), folder: false });
+        for scope in [SearchScope::Files, SearchScope::Apps, SearchScope::Web] {
+            st.scope = scope;
+            let hits = refresh(&st, "not", std::slice::from_ref(&file));
+            assert!(!hits.is_empty());
+            assert!(hits.iter().all(|h| match scope {
+                SearchScope::Files => matches!(h.icon, IconRef::File(_)),
+                SearchScope::Apps => matches!(h.act, Act::Launch(_)),
+                SearchScope::Web => matches!(h.icon, IconRef::Glyph(g::GLOBE)),
+                _ => false,
+            }));
+        }
+    }
+
     #[test]
     fn the_obvious_answer_comes_first() {
         let st = state();

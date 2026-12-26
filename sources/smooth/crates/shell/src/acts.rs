@@ -155,6 +155,12 @@ impl App {
                 self.dirty |= topic::TIMER;
             }
 
+            Act::Scope(scope) => {
+                self.st.scope = scope;
+                self.set_field(Some(Field::Search));
+                self.edited(Field::Search);
+                self.dirty |= topic::VIEW;
+            }
             Act::Tab(t) => {
                 self.set_field(None);
                 self.st.tab = t;

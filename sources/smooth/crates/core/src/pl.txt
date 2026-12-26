@@ -506,3 +506,5 @@ They wait in the pill for a moment, to be dragged where you need them = Czekają
 Show desktop = Pokaż pulpit
 Show desktop · Win+D = Pulpit · Win+D
 Show desktop or restore windows · Win+D = Pokaż pulpit lub przywróć okna · Win+D
+Clipboard history is off = Historia schowka jest wylaczona
+Clipboard is busy = Schowek jest zajety, sprobuj ponownie

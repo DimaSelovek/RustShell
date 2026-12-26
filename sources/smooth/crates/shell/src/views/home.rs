@@ -38,17 +38,26 @@ fn agenda_height(st: &State) -> f32 {
     }
 }
 
+fn media_height(st: &State) -> f32 {
+    if st.pal.material { super::expressive::PLAYER_H } else { 116.0 }
+}
+
+// All tabs share one viewport. Empty/full clipboard transitions must not resize the shell.
+fn list_height() -> f32 {
+    LIST
+}
+
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
     let mut y = PAD + 50.0 + 12.0;
     if h.media && st.track.is_some() {
-        y += 116.0 + 10.0;
+        y += media_height(st) + 10.0;
     }
     if h.timer {
         y += 52.0 + 10.0;
     }
     if tab(st).is_some() {
-        y += 36.0 + 10.0 + LIST + 10.0;
+        y += 36.0 + 10.0 + list_height() + if st.pal.material && !h.calendar { PAD } else { 10.0 };
     }
     if h.calendar {
         y += 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0 + PAD - 4.0;
@@ -84,7 +93,7 @@ pub fn draw(ui: &mut Ui) {
     }
 
     if h.media && st.track.is_some() {
-        media(ui, a.cut_top(116.0));
+        media(ui, a.cut_top(media_height(st)));
         a.cut_top(10.0);
     }
     if h.timer {
@@ -103,9 +112,29 @@ pub fn draw(ui: &mut Ui) {
                 (if n > 0 { format!("{name}  {n}") } else { name.to_string() }, t == on, Act::Tab(t))
             })
             .collect();
-        ui.segments(a.cut_top(36.0), &items);
+        let bar = a.cut_top(36.0);
+        if c.material {
+            for ((label, selected, act), cell) in items.into_iter().zip(bar.columns(tabs(st).len(), 7.0)) {
+                // Keep the label with its button. A travelling label obscured other tabs
+                // while the list was already showing the new selection.
+                ui.p.fill(cell, 18.0, if selected { c.accent } else { c.card });
+                ui.center(&label, cell.inset(4.0, 0.0), 12.5, 600, if selected { c.on_accent } else { c.text });
+                ui.spot(cell, &label, 18.0, act).role = Role::Radio(selected);
+            }
+        } else {
+            ui.segments(bar, &items);
+        }
         a.cut_top(10.0);
-        let mut list = a.cut_top(LIST);
+        let mut height = list_height();
+        if c.material && h.calendar {
+            let calendar = 34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0;
+            height = height.min((a.h - calendar - 10.0).max(86.0));
+        }
+        let mut list = a.cut_top(height);
+        if c.material {
+            ui.p.fill(list, 18.0, c.card);
+            list = list.inset(6.0, 0.0);
+        }
         a.cut_top(10.0);
         if on == Tab::Todo {
             ui.field(list.cut_bottom(36.0), Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);
@@ -114,6 +143,16 @@ pub fn draw(ui: &mut Ui) {
         let rows = rows(st, on);
         if rows == 0 {
             match on {
+                Tab::Stash if !st.cfg.feeds.clipboard => {
+                    let b = list.cut_bottom(38.0);
+                    if list.h >= 80.0 {
+                        ui.empty(list, g::STASH, tr("Clipboard history is off"), tr("What you copy waits here for you"));
+                    } else {
+                        ui.center(tr("Clipboard history is off"), list, 13.0, 600, c.dim);
+                    }
+                    ui.button(b.center(b.w.min(260.0), 36.0), None, tr("Remember what I copy"), Kind::Primary,
+                        Act::Set(std::rc::Rc::new(|cfg| cfg.feeds.clipboard = true)));
+                }
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
                 Tab::Notes if st.notes_denied => {
@@ -134,6 +173,7 @@ pub fn draw(ui: &mut Ui) {
 }
 
 fn media(ui: &mut Ui, r: Rect) {
+    if ui.c.material { return super::expressive::player(ui, r); }
     let (st, c) = (ui.st, ui.c);
     let Some(t) = &st.track else { return };
     let tint = music_color(st);
@@ -232,7 +272,7 @@ fn timer(ui: &mut Ui, r: Rect) {
     ui.spot(a, tr("Set a timer"), 10.0, Act::Field(Field::Timer)).role = Role::Field;
     ui.p.icon(g::TIMER, a.cut_left(20.0), 15.0, c.dim);
     a.cut_left(6.0);
-    ui.edit(a, Field::Timer, tr("Timer: 1h 30…"), 13.0);
+    ui.edit(a, Field::Timer, if c.material { tr("Timer") } else { tr("Timer: 1h 30…") }, 13.0);
 }
 
 fn rows(st: &State, t: Tab) -> usize {

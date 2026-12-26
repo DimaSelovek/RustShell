@@ -138,6 +138,8 @@ pub enum Drawn {
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
+    Transport { playing: bool, compact: bool },
+
     /// The mark of Start.
     Mark,
 }
@@ -147,6 +149,8 @@ impl PartialEq for Drawn {
             (Drawn::Icon(a, x), Drawn::Icon(b, y)) => Rc::ptr_eq(a, b) && x == y,
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
+            (Drawn::Transport { playing: a, compact: b }, Drawn::Transport { playing: c, compact: d }) => (a, b) == (c, d),
+
             (Drawn::Mark, Drawn::Mark) => true,
             _ => false,
         }
@@ -157,6 +161,7 @@ impl PartialEq for Drawn {
 #[derive(Default, Clone)]
 pub struct Out {
     pub spots: Vec<Spot>,
+    pub knobs: Vec<(Rect, Color)>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,
     pub caret: Option<Rect>,
@@ -164,6 +169,8 @@ pub struct Out {
     pub ring: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
     pub wave: Option<(Rect, Color)>,
+    /// Moving media progress (bounds, foreground, fraction); separate from the audio visualizer.
+    pub seek_wave: Option<(Rect, Color, f32)>,
     pub thumbs: Vec<(isize, Rect)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,
@@ -177,6 +184,7 @@ pub struct Ui<'a, 'p> {
     pub c: Palette,
     pub out: Out,
     pub ctx: Ctx,
+    pub live: bool,
 }
 
 /// What depends on the screen the view is on.
@@ -198,7 +206,7 @@ pub enum Kind {
 
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+        Ui { p, st, c: st.pal, out: Out::default(), ctx, live: false }
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }
@@ -270,17 +278,22 @@ impl<'a, 'p> Ui<'a, 'p> {
         self.draw_toggle(r, pad, on);
         self.spot(r, label, radius, act).role = Role::Toggle(on);
     }
-    fn draw_toggle(&self, r: Rect, pad: f32, on: bool) {
+    fn draw_toggle(&mut self, r: Rect, pad: f32, on: bool) {
         if self.c.material {
             // Reserve the full row as a touch target, scaling the switch only in compact widgets.
             let k = if r.h < 40.0 { 0.8 } else { 1.0 };
             let t = rect(r.right() - pad - 52.0 * k, r.cy() - 16.0 * k, 52.0 * k, 32.0 * k);
             self.p.fill(t, t.h / 2.0, if on { self.c.accent } else { self.c.well });
-            if on {
-                self.p.circle(t.right() - 16.0 * k, t.cy(), 12.0 * k, self.c.on_accent);
+            let (x, radius, col) = if on {
+                (t.right() - 16.0 * k, 12.0 * k, self.c.on_accent)
             } else {
                 self.p.stroke(t.inset(k, k), 15.0 * k, 2.0 * k, self.c.faint);
-                self.p.circle(t.x + 16.0 * k, t.cy(), 8.0 * k, self.c.faint);
+                (t.x + 16.0 * k, 8.0 * k, self.c.faint)
+            };
+            if self.live {
+                self.out.knobs.push((rect(x - radius, t.cy() - radius, radius * 2.0, radius * 2.0), col));
+            } else {
+                self.p.circle(x, t.cy(), radius, col);
             }
             return;
         }
@@ -301,6 +314,9 @@ impl<'a, 'p> Ui<'a, 'p> {
             let rest = rect(x + gap, bar.y, bar.right() - x - gap, bar.h);
             self.p.fill(active, bar.h * 0.5, self.c.accent);
             self.p.fill(rest, bar.h * 0.5, self.c.track);
+            if rest.w > 2.0 {
+                self.p.stroke(rest, bar.h * 0.5, 1.0, self.c.faint);
+            }
             self.p.fill(rect(x - 2.0, r.y, 4.0, r.h), 2.0, self.c.accent);
             if rest.w > 16.0 { self.p.circle(rest.right() - 8.0, rest.cy(), 2.0, self.c.accent); }
         } else {
@@ -440,7 +456,29 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+        Drawn::Transport { playing, compact } => {
+            let ink = crate::views::expressive::ink();
+            let color = if *compact {
+                p.fill(r, r.h * 0.5, ink.alpha(0.10));
+                ink
+            } else {
+                if *playing {
+                    for dx in [-10.0, 10.0] { p.circle(r.cx() + dx, r.cy(), r.h * 0.5, c.accent); }
+                } else {
+                    p.fill(r, r.h * 0.5, c.accent);
+                }
+                c.on_accent
+            };
+            p.icon(if *playing { g::PAUSE } else { g::PLAY }, r, 16.0, color);
+        }
+
         // Four drops around a point.
+        Drawn::Mark if c.material => {
+            let d = r.h * 0.24;
+            for (dx, dy, tone) in [(-1.0, -1.0, 0xffc884), (1.0, -1.0, 0x8cdfae), (-1.0, 1.0, 0xff93ad), (1.0, 1.0, 0x9ebcff)] {
+                p.circle(r.cx() + dx * d, r.cy() + dy * d, d * 0.83, smooth_core::color::rgb(tone));
+            }
+        }
         Drawn::Mark => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
                 let s = r.h * 0.285;

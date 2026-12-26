@@ -152,8 +152,8 @@ impl Palette {
     pub fn material(dark: bool, seed: Color) -> Self {
         let (h, s, _) = seed.hsl();
         let tone = |sat: f32, d: f32, l: f32| Color::from_hsl(h, sat, if dark { d } else { l });
-        let solid = tone(0.16, 0.095, 0.972);
-        let card = tone(0.15, 0.148, 0.929);
+        let solid = tone(0.14, 0.174, 0.972).mix(rgb(if dark { 0x302d40 } else { 0xf6f2ff }), 0.48);
+        let card = tone(0.15, 0.25, 0.922).mix(rgb(if dark { 0x474359 } else { 0xe7e2f5 }), 0.48);
         let text = tone(0.20, 0.945, 0.124);
         let mut accent = tone(s.clamp(0.46, 0.88), 0.81, 0.40);
         let on_accent = tone(0.52, 0.12, 1.0);
@@ -163,10 +163,10 @@ impl Palette {
         }
         Self {
             material: true, dark, solid, card, text, accent, on_accent,
-            dim: tone(0.16, 0.81, 0.30),
-            faint: tone(0.12, 0.71, 0.36),
-            track: tone(0.18, 0.265, 0.83),
-            well: tone(0.18, 0.205, 0.875),
+            dim: tone(0.12, 0.86, 0.30),
+            faint: tone(0.10, 0.82, 0.33),
+            track: tone(0.16, 0.385, 0.81),
+            well: tone(0.15, 0.312, 0.855),
             raised: card.mix(accent, 0.18),
             glow: text.alpha(0.09),
             line: text.alpha(0.15),

@@ -84,6 +84,21 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "expressive-bar" => {
+            st.code = None;
+            st.cfg.bar.order = vec![Island::Cpu, Island::RustShell, Island::Pill, Island::Apps, Island::Memory, Island::Status, Island::Desktop];
+            st.tasks.retain(|t| matches!(t.id.as_str(), "Microsoft.Windows.Explorer" | "MSEdge" | "Notes"));
+            st.active = 1;
+            return Some(vec![]);
+        }
+        "compact-player" => {
+            st.cfg.home.calendar = false;
+            st.cfg.home.todo = false;
+            st.cfg.general.greeting = true;
+            st.stash = Default::default();
+            st.code = None;
+            What::Home
+        }
         "home" => What::Home,
         "month" => {
             st.month = true;
@@ -350,7 +365,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                 sprites.push(serde_json::json!({ "key": s.key, "at": four(s.r), "file": name }));
             }
             let view = serde_json::json!({
-                "file": file(""), "at": four(r), "radius": views::radius(&what, r.h), "sprites": sprites,
+                "file": file(""), "at": four(r), "radius": views::radius(&st, &what, r.h), "sprites": sprites,
                 "ring": out.ring.map(|(r, q)| serde_json::json!([r.x, r.y, r.w, r.h, q])),
                 "wave": out.wave.map(|(r, c)| serde_json::json!({ "at": four(r), "colour": hex(c) })),
                 "caret": out.caret.map(four),
@@ -387,7 +402,7 @@ fn agent(title: &str, phase: Phase) -> Agent {
 }
 
 #[test]
-fn appearance_cards_switch_both_ways() -> Result<()> {
+fn material_controls_and_design_switching() -> Result<()> {
     unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
     let _queue = unsafe {
         CreateDispatcherQueueController(DispatcherQueueOptions {
@@ -401,6 +416,88 @@ fn appearance_cards_switch_both_ways() -> Result<()> {
     let page = What::Settings(Page::Look);
     for dark in [true, false] {
         let mut st = demo(dark, false, None, None);
+        st.code = None;
+        let frame = smooth_compose::parts::Frame::new(&gfx, (200.0, 100.0), 0.0, st.pal.accent)?;
+        frame.go(rect(0.0, 0.0, 52.0, 32.0), 16.0, None, Duration::ZERO)?;
+        frame.round_to(8.0, smooth_motion::Spring::new(44.0, 1.0))?;
+        let wave = smooth_compose::parts::SeekWave::new(&gfx, rect(0.0, 0.0, 190.0, 20.0), 1.0, st.pal.accent)?;
+        for v in [0.0, 0.5, 1.0] { wave.progress(v)?; }
+        for what in [What::Island(Island::Pill), What::Home, What::Start, What::Widget(Island::RustShell)] {
+            let (w, h) = views::size(&st, &gfx.shared, ctx, &what);
+            let mut out = Out::default();
+            gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                ui.live = true;
+                views::draw(&mut ui, &what);
+                out = ui.out;
+            })?;
+            match what {
+                What::Start => assert_eq!(out.spots.iter().filter(|s| matches!(s.act, Act::Scope(_))).count(), 4),
+                What::Widget(_) => assert_eq!(out.knobs.len(), 9),
+                _ => {
+                    let pause = out.spots.iter().find(|s| matches!(s.act, Act::Media(os::media::Cmd::Toggle))).unwrap();
+                    let hit = out.spots.iter().rev().find(|s| s.r.contains(pause.r.cx(), pause.r.cy())).unwrap();
+                    assert!(matches!(hit.act, Act::Media(os::media::Cmd::Toggle)));
+                    if what == What::Home {
+                        let seek = out.spots.iter().find(|s| matches!(s.act, Act::Slide(Slide::Seek))).unwrap();
+                        assert!(seek.r.h >= 24.0);
+                        assert_eq!(out.seek_wave.is_some(), st.track.as_ref().is_some_and(|t| t.playing));
+                    } else {
+                        assert!(out.spots.iter().any(|s| matches!(s.act, Act::Toggle(What::Home))));
+                    }
+                }
+            }
+        }
+        for (playing, live, asleep) in [(true, false, false), (false, true, false), (true, true, true)] {
+            st.track.as_mut().unwrap().playing = playing;
+            st.eco.asleep = asleep;
+            let (w, h) = views::size(&st, &gfx.shared, ctx, &What::Home);
+            gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                ui.live = live;
+                views::draw(&mut ui, &What::Home);
+                assert!(ui.out.seek_wave.is_none(), "paused, reduced or asleep must not animate");
+                assert!(ui.out.spots.iter().any(|s| matches!(s.act, Act::Slide(Slide::Seek))));
+            })?;
+        }
+        st.eco.asleep = false;
+        st.cfg.home.calendar = false;
+        st.cfg.home.stash = true;
+        st.cfg.home.todo = false;
+        st.cfg.home.notifications = true;
+        st.tab = Tab::Stash;
+        st.stash = Default::default();
+        st.cfg.feeds.clipboard = false;
+        let home = What::Home;
+        let (w, h) = views::size(&st, &gfx.shared, ctx, &home);
+        let mut out = Out::default();
+        gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
+            let mut ui = Ui::new(p, &st, ctx);
+            views::draw(&mut ui, &home);
+            out = ui.out;
+        })?;
+        let enable = out.spots.iter().find(|s| s.label == tr("Remember what I copy")).unwrap();
+        let Act::Set(set) = &enable.act else { panic!("clipboard enable action missing") };
+        set(&mut st.cfg);
+        assert!(st.cfg.feeds.clipboard);
+        assert_eq!((w, h), views::size(&st, &gfx.shared, ctx, &home));
+        st.stash.push(smooth_core::stash::StashKind::Text("sample clipboard item".into()), 1, None);
+        let id = st.stash.items[0].id;
+        assert_eq!((w, h), views::size(&st, &gfx.shared, ctx, &home));
+        let mut body = None;
+        gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
+            let mut ui = Ui::new(p, &st, ctx);
+            views::draw(&mut ui, &home);
+            body = ui.out.body;
+        })?;
+        let (area, total) = body.unwrap();
+        gfx.offscreen(area.w.ceil() as u32, total.ceil() as u32, 1.0, |p| {
+            let mut ui = Ui::new(p, &st, ctx);
+            views::body(&mut ui, &home);
+            assert!(ui.out.spots.iter().any(|s| matches!(s.act, Act::StashCopy(n) if n == id)));
+        })?;
+        st.tab = Tab::Notes;
+        assert_eq!((w, h), views::size(&st, &gfx.shared, ctx, &home));
         for (next, material) in [("Liquid", false), ("Material", true)] {
             let mut spots = vec![];
             gfx.offscreen(612, 600, 1.0, |p| {
@@ -503,13 +600,13 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
                 for (i, r) in all {
                     let r = r.offset(0.0, h - ctx.h);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r.h));
+                    glass(p, st, r, views::radius(st, &what, r.h));
                     view(p, st, ctx, &what, r);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r.h));
+                glass(p, st, r, views::radius(st, x, r.h));
                 view(p, st, ctx, x, r);
             }
         }

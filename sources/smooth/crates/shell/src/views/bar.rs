@@ -1,4 +1,5 @@
 //! The bar: the islands and the pill at rest.
+use super::expressive as ex;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
@@ -54,8 +55,12 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
     }
 }
 
+pub fn height(st: &State) -> f32 {
+    if st.pal.material { PILL_H } else { H }
+}
+
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
-    let h = if i == Island::Pill { pill_height(st) } else { H };
+    let h = if i == Island::Pill { pill_height(st) } else { height(st) };
     let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
@@ -68,20 +73,26 @@ pub fn pill_height(st: &State) -> f32 {
 }
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
+    let radius = super::radius(st, &What::Island(i), h);
     if c.material {
         let area = ui.p.area();
         let tone = match i {
-            Island::RustShell => c.solid.mix(c.good, 0.16),
+            _ if st.eco.asleep && crate::rustshell::meter(i) => c.card,
+            Island::Cpu => c.card,
+            Island::Memory => ex::pastel(c, 0x929acb),
+            Island::RustShell => ex::pastel(c, ex::MINT),
+            Island::Pill if st.pill() == Pill::Media => ex::album(st),
+            Island::Apps => c.card,
             Island::Desktop => c.accent,
             Island::Pill | Island::Status => c.solid.mix(c.accent, 0.12),
             _ => c.solid,
         };
-        ui.p.fill(area, h / 2.0, tone);
+        ui.p.fill(area, radius, tone);
     }
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
-        let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
+        let s = ui.spot(a, &whole.0, radius, whole.1);
         s.alt = Act::Open(What::Menu(Menu::Bar));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
@@ -283,6 +294,50 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
     match i {
+        Island::Cpu if c.material => {
+            f.gap(11.0);
+            f.icon(g::CPU, 15.0, c.text);
+            f.gap(7.0);
+            f.sized(&percent(st.stats.cpu), "88%", 13.0, 600, c.text);
+            f.gap(9.0);
+            f.add(50.0, |ui, r| {
+                let mut h = [0.0; 14];
+                for (to, v) in h.iter_mut().rev().zip(st.cpu.iter().rev()) { *to = *v; }
+                ui.p.chart(r.center(48.0, 21.0), &h, 2.0, if c.dark { smooth_core::color::rgb(0x88e3ed) } else { c.accent }, false);
+            });
+            f.gap(12.0);
+            return;
+        }
+        Island::Memory if c.material => {
+            let s = &st.stats;
+            let v = (s.mem_used as f32 / s.mem_total.max(1) as f32).clamp(0.0, 1.0);
+            if let Some(ui) = &mut f.ui {
+                let a = ui.p.area();
+                if v > 0.0 {
+                    ui.p.clip(rect(a.x, a.y, a.w * v, a.h));
+                    ui.p.fill(a, a.h * 0.5, ex::pastel(c, 0xc9ccff));
+                    ui.p.unclip();
+                }
+            }
+            f.gap(12.0);
+            f.icon(g::MEMORY, 15.0, ex::ink());
+            f.gap(6.0);
+            f.sized(&percent(v), "88%", 13.0, 600, ex::ink());
+            f.gap(5.0);
+            f.text("·", 13.0, 700, ex::ink());
+            f.gap(5.0);
+            f.sized(&bytes(s.mem_used), &bytes(s.mem_total), 12.5, 500, ex::ink());
+            f.gap(12.0);
+            return;
+        }
+        Island::RustShell if c.material => {
+            f.gap(12.0);
+            f.icon(if st.eco.asleep { g::MOON } else { g::LEAF }, 17.0, ex::ink());
+            f.gap(6.0);
+            f.text("RustShell", 13.5, 600, ex::ink());
+            f.gap(13.0);
+            return;
+        }
         Island::Pill => return pill(f, st),
         Island::Apps => return apps(f, st, ctx),
         Island::Tray => return tray(f, st, ctx),
@@ -338,7 +393,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             return;
         }
         Island::Desktop => {
-            f.add(H, |ui, r| {
+            f.add(height(st), |ui, r| {
                 let screen = r.center(16.0, 11.0).offset(0.0, -1.5);
                 let ink = if c.material { c.on_accent } else { c.text };
                 ui.p.stroke(screen, 2.0, 1.5, ink);
@@ -495,7 +550,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
     f.add(SLOT, |ui, r| {
         let a = r.center(36.0, 32.0);
-        if c.material { ui.p.fill(a, 16.0, c.raised); }
+        if c.material { ui.p.circle(a.cx(), a.cy(), 19.0, c.well); }
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
         let s = ui.spot(a, "Пуск", 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -508,7 +563,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
             let alert = st.alert(t);
-            if c.material && on { ui.p.fill(r.center(38.0, 34.0), 12.0, c.well); }
+            if c.material && on { ui.p.fill(r.center(38.0, 38.0), 13.0, c.raised); }
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows", ["okno", "okna", "okien"])) };
             let s = ui.spot(r.center(38.0, 34.0), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
@@ -622,6 +677,31 @@ fn pill(f: &mut Flow, st: &State) {
                 ui.text(doing(a.phase), rect(r.x, 23.0, r.w, 16.0), 11.5, 400, if waits { c.warn } else { c.dim });
             });
             f.gap(18.0);
+        }
+        Pill::Media if c.material => {
+            let Some(t) = &st.track else { return };
+            f.gap(7.0);
+            f.add(32.0, |ui, r| ex::cover(ui, r.center(32.0, 32.0)));
+            f.gap(8.0);
+            let w = f.sh.measure(&t.title, 14.0, 700, None).0.max(f.sh.measure(&t.artist, 12.0, 500, None).0);
+            f.add((w.ceil() + 2.0).clamp(126.0, 182.0), |ui, r| {
+                let mut title = r;
+                if !t.artist.is_empty() {
+                    title = rect(r.x, 4.0, r.w, 20.0);
+                    ui.text(&t.artist, rect(r.x, 24.0, r.w, 17.0), 12.0, 500, ex::ink().alpha(0.8));
+                }
+                let style = Ui::style(14.0, 700, ex::ink(), Align::Left);
+                if ui.p.measure(&t.title, 14.0, 700) > r.w && st.cfg.look.marquee && st.look.animations {
+                    ui.out.marquee = Some((title, t.title.clone(), style));
+                } else {
+                    ui.p.text(&t.title, title, style);
+                }
+            });
+            f.gap(6.0);
+            f.add(32.0, |ui, r| ui.out.wave = Some((r.center(26.0, 18.0), ex::ink())));
+            f.gap(6.0);
+            f.add(38.0, |ui, r| ex::play(ui, r.center(38.0, 38.0), t.playing, true));
+            f.gap(5.0);
         }
         Pill::Media => {
             let Some(t) = &st.track else { return };

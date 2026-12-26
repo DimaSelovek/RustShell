@@ -32,7 +32,7 @@ if ($Test) {
     Invoke-Checked cargo (@('test')+$flags+$sm+@('--workspace','--no-fail-fast'))
     Invoke-Checked cargo (@('test')+$flags+$wr+@('--','--test-threads=1'))
 }
-$dest = "$PSScriptRoot\RustShell-0.3.4-Material"
+$dest = "$PSScriptRoot\RustShell-0.3.5-Expressive"
 New-Item -ItemType Directory -Force "$dest\licenses" | Out-Null
 Copy-Item sources\smooth\target\release\RustShell.exe "$dest\RustShell.exe"
 Copy-Item sources\WinRust\LICENSE-MIT,sources\WinRust\LICENSE-APACHE "$dest\licenses"
@@ -40,7 +40,7 @@ Copy-Item sources\smooth\LICENSE "$dest\licenses\GPL-3.0.txt"
 Copy-Item README.md,SOURCE.md $dest
 if (Test-Path docs/panel.png) {
     New-Item -ItemType Directory -Force "$dest\docs" | Out-Null
-    Copy-Item docs/panel.png,docs/appearance.png "$dest\docs"
+    Copy-Item docs/panel.png,docs/appearance.png,docs/expressive-bar.png,docs/player.png,docs/start.png "$dest\docs"
 }
 Copy-Item Preview.cmd,Restore-Windows.cmd $dest
 if (Test-Path cfg-tools) { Copy-Item cfg-tools\Config-Tools.ps1,cfg-tools\Export-CFG.cmd,cfg-tools\Import-CFG.cmd,cfg-tools\CFG-README.txt,cfg-tools\RustShell.cfg $dest }

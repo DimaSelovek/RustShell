@@ -506,3 +506,5 @@ They wait in the pill for a moment, to be dragged where you need them = Сним
 Show desktop = Показать рабочий стол
 Show desktop · Win+D = Рабочий стол · Win+D
 Show desktop or restore windows · Win+D = Показать рабочий стол или вернуть окна · Win+D
+Clipboard history is off = История буфера отключена
+Clipboard is busy = Буфер обмена занят, попробуйте ещё раз

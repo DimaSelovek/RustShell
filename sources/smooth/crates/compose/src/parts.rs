@@ -102,6 +102,13 @@ impl Frame {
     fn parts(a: Rect) -> [(&'static HSTRING, f32); 4] {
         [(h!("Offset.X"), a.x), (h!("Offset.Y"), a.y), (h!("Size.X"), a.w), (h!("Size.Y"), a.h)]
     }
+    /// Contract a round state layer towards a soft square on press.
+    pub fn round_to(&self, radius: f32, spring: Spring) -> Result<()> {
+        for name in [h!("CornerRadius.X"), h!("CornerRadius.Y")] {
+            go(&self.geo, name, None, radius, Some(spring), Duration::ZERO)?;
+        }
+        Ok(())
+    }
     /// Draw in by `by` under a finger, and out again with 0.
     pub fn squeeze(&self, by: f32, on: Option<Spring>) -> Result<()> {
         let i = self.line / 2.0 + by;
@@ -169,6 +176,46 @@ impl Wave {
             self.props.StartAnimation(n, &a)?;
         }
         Ok(())
+    }
+}
+
+/// A repeating progress wave. The painted strip is reused and only its brush moves;
+/// updating the playhead changes the clip, never restarts the motion.
+pub struct SeekWave {
+    pub visual: SpriteVisual,
+    clip: InsetClip,
+    _strip: Layer,
+    width: f32,
+}
+impl SeekWave {
+    pub fn new(gfx: &Rc<Gfx>, r: Rect, scale: f32, col: Color) -> Result<Self> {
+        let c = &gfx.compositor;
+        let period = 32.0;
+        let w = r.w / scale;
+        let h = r.h / scale;
+        let cycles = (w / period).ceil().max(1.0) as usize + 1;
+        let strip = gfx.layer()?;
+        strip.paint(cycles as f32 * period, h, scale, |p| {
+            let points: Vec<_> = (0..=2 * cycles).map(|i| (i % 2) as f32).collect();
+            p.chart(rect(0.0, h * 0.5 - 3.0, cycles as f32 * period, 6.0), &points, 3.2, col, false);
+        })?;
+        let visual = c.CreateSpriteVisual()?;
+        visual.SetSize(v2(r.w, r.h))?;
+        visual.SetOffset(v3(r.x, r.y))?;
+        visual.SetBrush(strip.brush())?;
+        let clip = c.CreateInsetClipWithInsets(0.0, 0.0, r.w, 0.0)?;
+        visual.SetClip(&clip)?;
+        let a = c.CreateScalarKeyFrameAnimation()?;
+        let linear = c.CreateLinearEasingFunction()?;
+        a.InsertKeyFrameWithEasingFunction(0.0, 0.0, &linear)?;
+        a.InsertKeyFrameWithEasingFunction(1.0, -period * scale, &linear)?;
+        a.SetDuration(span(Duration::from_millis(1600)))?;
+        a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        strip.brush().StartAnimation(h!("Offset.X"), &a)?;
+        Ok(Self { visual, clip, _strip: strip, width: r.w })
+    }
+    pub fn progress(&self, fraction: f32) -> Result<()> {
+        self.clip.SetRightInset(self.width * (1.0 - fraction.clamp(0.0, 1.0)))
     }
 }
 
