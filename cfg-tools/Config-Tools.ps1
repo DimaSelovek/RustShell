@@ -7,7 +7,7 @@ $ErrorActionPreference='Stop'
 $allowed=[ordered]@{
  general=@('auto_sleep','greeting','sleep_seconds','language','size','replace_taskbar','win_key','alt_tab','win_e','task_manager_key','media_keys','clips_key','clock','week_starts_monday')
  look=@('design','theme','glass','tint','accent','style','speed','marquee','album_colour')
- bar=@('edge','show_desktop','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
+ bar=@('classic','edge','show_desktop','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
  home=@('media','timer','stash','todo','notifications','calendar','focus_minutes')
  search=@('engine','files','recent','all_apps')
  games=@('step_aside')
@@ -41,7 +41,7 @@ if($Action -eq 'Export'){
  if($map.Count -eq 0){throw 'No portable settings found.'}
  if(Test-Path -LiteralPath $File){$File=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($File))) ('RustShell-export-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.cfg')}
  $out=[Collections.Generic.List[string]]::new()
- $out.Add('# RustShell 0.3.5 portable settings; personal data excluded.')
+ $out.Add('# RustShell 0.3.6 portable settings; personal data excluded.')
  foreach($section in $map.Keys){$out.Add('');$out.Add("[$section]");foreach($key in $map[$section].Keys){$out.Add("$key = $($map[$section][$key])")}}
  [IO.File]::WriteAllLines($File,$out,[Text.UTF8Encoding]::new($false))
  Write-Host "Exported: $File"

@@ -2023,7 +2023,7 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens || was.bar.classic != now.bar.classic {
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.

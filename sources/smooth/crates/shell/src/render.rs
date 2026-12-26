@@ -40,6 +40,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let gfx = Gfx::new()?;
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), has("liquid"), val("wall"), val("accent").and_then(Color::parse));
+        st.cfg.bar.classic = has("classic");
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
@@ -84,6 +85,14 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "classic-bar" => {
+            st.cfg.bar.classic = true;
+            st.cfg.bar.order = smooth_core::config::Bar::default().order;
+            st.code = None;
+            st.track = None;
+            st.active = 1;
+            return Some(vec![]);
+        }
         "expressive-bar" => {
             st.code = None;
             st.cfg.bar.order = vec![Island::Cpu, Island::RustShell, Island::Pill, Island::Apps, Island::Memory, Island::Status, Island::Desktop];
@@ -597,10 +606,11 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
         match list.first() {
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
+                if st.cfg.bar.classic { p.fill(layout::classic_rect(st, ctx).offset(0.0, h - ctx.h), 0.0, st.pal.solid); }
                 for (i, r) in all {
                     let r = r.offset(0.0, h - ctx.h);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(st, &what, r.h));
+                    if !st.cfg.bar.classic || (i == Island::Pill && st.pill() == Pill::Toast) { glass(p, st, r, views::radius(st, &what, r.h)); }
                     view(p, st, ctx, &what, r);
                 }
             }

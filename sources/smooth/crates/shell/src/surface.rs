@@ -549,7 +549,7 @@ impl Page {
                     }
                     if fresh && s.magnify {
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
-                        if cx.st.cfg.bar.magnify && !cx.motion.reduced {
+                        if cx.st.cfg.bar.magnify && !cx.st.cfg.bar.classic && !cx.motion.reduced {
                             cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH)?;
                         }
                     }
@@ -842,6 +842,7 @@ pub struct Surface {
     /// The list under the chrome changed since anyone asked: places have new numbers.
     pub swapped: bool,
     pub glass: Glass,
+    flat: bool,
     pub page: Page,
     old: Vec<(Page, Instant)>,
     /// Where it is or is heading, in units of the interface.
@@ -855,9 +856,11 @@ impl Surface {
         if matches!(what, What::Menu(_)) {
             glass.over()?;
         }
-        glass.style(style, &cx.st.pal)?;
+        let flat = cx.st.cfg.bar.classic && matches!(what, What::Island(_));
+        if !flat { glass.style(style, &cx.st.pal)?; }
+        glass.chrome(!flat)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, old: vec![], rect: r };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), swapped: false, page: Page::new(cx, &glass)?, glass, flat, old: vec![], rect: r };
         s.glass.move_to(s.shape(cx, r), None)?;
         s.page.paint(cx, &s.glass, what, r, false)?;
         Ok(s)
@@ -918,9 +921,17 @@ impl Surface {
         self.rect = r;
         self.glass.move_to(self.shape(cx, r), spring)
     }
+    pub fn set_flat(&mut self, cx: &Cx, style: &GlassStyle, flat: bool) -> Result<()> {
+        if self.flat != flat {
+            if !flat { self.glass.style(style, &cx.st.pal)?; }
+            self.glass.chrome(!flat)?;
+            self.flat = flat;
+        }
+        Ok(())
+    }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
-        self.glass.style(style, &cx.st.pal)?;
+        if !self.flat { self.glass.style(style, &cx.st.pal)?; }
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);
         }

@@ -56,7 +56,7 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 }
 
 pub fn height(st: &State) -> f32 {
-    if st.pal.material { PILL_H } else { H }
+    if st.cfg.bar.classic || st.pal.material { PILL_H } else { H }
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
@@ -74,7 +74,7 @@ pub fn pill_height(st: &State) -> f32 {
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
     let radius = super::radius(st, &What::Island(i), h);
-    if c.material {
+    if c.material && !st.cfg.bar.classic {
         let area = ui.p.area();
         let tone = match i {
             _ if st.eco.asleep && crate::rustshell::meter(i) => c.card,
@@ -308,7 +308,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(12.0);
             return;
         }
-        Island::Memory if c.material => {
+        Island::Memory if c.material && !st.cfg.bar.classic => {
             let s = &st.stats;
             let v = (s.mem_used as f32 / s.mem_total.max(1) as f32).clamp(0.0, 1.0);
             if let Some(ui) = &mut f.ui {
@@ -330,7 +330,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(12.0);
             return;
         }
-        Island::RustShell if c.material => {
+        Island::RustShell if c.material && !st.cfg.bar.classic => {
             f.gap(12.0);
             f.icon(if st.eco.asleep { g::MOON } else { g::LEAF }, 17.0, ex::ink());
             f.gap(6.0);
@@ -385,17 +385,31 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             });
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
             chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
-                f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
-                f.gap(7.0);
-                f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                if st.cfg.bar.classic {
+                    let clock = st.clock(minutes(st.now));
+                    let date = format!("{:02}.{:02}.{}", day.d, day.m, day.y);
+                    let w = f.sh.measure(&date, 11.5, 400, None).0.max(f.sh.measure(&clock, 13.0, 600, None).0).max(64.0).ceil();
+                    f.add(w, |ui, r| {
+                        ui.right(&clock, rect(r.x, 5.0, r.w, 18.0), 13.0, 600, c.text);
+                        ui.right(&date, rect(r.x, 23.0, r.w, 17.0), 11.5, 400, c.dim);
+                    });
+                } else {
+                    f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
+                    f.gap(7.0);
+                    f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                }
             });
             f.gap(6.0);
+            return;
+        }
+        Island::Desktop if st.cfg.bar.classic => {
+            f.add(14.0, |ui, r| ui.p.fill(rect(r.cx() - 0.5, 8.0, 1.0, r.h - 16.0), 0.5, c.line));
             return;
         }
         Island::Desktop => {
             f.add(height(st), |ui, r| {
                 let screen = r.center(16.0, 11.0).offset(0.0, -1.5);
-                let ink = if c.material { c.on_accent } else { c.text };
+                let ink = if c.material && !st.cfg.bar.classic { c.on_accent } else { c.text };
                 ui.p.stroke(screen, 2.0, 1.5, ink);
                 ui.p.fill(rect(screen.cx() - 0.75, screen.bottom(), 1.5, 3.0), 0.5, ink);
                 ui.p.fill(rect(screen.cx() - 4.0, screen.bottom() + 2.5, 8.0, 1.5), 0.75, ink);
@@ -550,7 +564,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
     f.add(SLOT, |ui, r| {
         let a = r.center(36.0, 32.0);
-        if c.material { ui.p.circle(a.cx(), a.cy(), 19.0, c.well); }
+        if c.material && !st.cfg.bar.classic { ui.p.circle(a.cx(), a.cy(), 19.0, c.well); }
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
         let s = ui.spot(a, "Пуск", 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -678,7 +692,7 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(18.0);
         }
-        Pill::Media if c.material => {
+        Pill::Media if c.material && !st.cfg.bar.classic => {
             let Some(t) = &st.track else { return };
             f.gap(7.0);
             f.add(32.0, |ui, r| ex::cover(ui, r.center(32.0, 32.0)));

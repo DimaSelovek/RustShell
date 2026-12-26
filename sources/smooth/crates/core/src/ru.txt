@@ -508,3 +508,10 @@ Show desktop · Win+D = Рабочий стол · Win+D
 Show desktop or restore windows · Win+D = Показать рабочий стол или вернуть окна · Win+D
 Clipboard history is off = История буфера отключена
 Clipboard is busy = Буфер обмена занят, попробуйте ещё раз
+
+Taskbar style = Вид панели задач
+Classic = Классический
+Taskbar items = Элементы панели задач
+Switch to islands = Переключить на островки
+Switch to classic = Переключить на классический
+For an always visible taskbar, set auto-hide to Never. Fullscreen protection still applies. = Для постоянной панели выберите «Никогда» в автоскрытии. Защита полноэкранного режима остаётся.

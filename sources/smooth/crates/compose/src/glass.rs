@@ -260,6 +260,14 @@ impl Glass {
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
     }
 
+    /// Flat taskbar sections need only content, not separate glass, blur or shadows.
+    pub fn chrome(&self, on: bool) -> Result<()> {
+        self.backdrop.SetIsVisible(on)?;
+        self.tint.SetIsVisible(on)?;
+        self.shadow.SetIsVisible(on)?;
+        self.rim.SetIsVisible(on)
+    }
+
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
         self.rim.SetSize(s)?;

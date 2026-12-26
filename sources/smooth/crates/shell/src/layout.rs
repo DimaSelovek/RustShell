@@ -12,11 +12,18 @@ pub const GAP: f32 = 8.0;
 pub const MARGIN: f32 = 8.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
+pub const CLASSIC_H: f32 = 50.0;
+pub fn strip(st: &State) -> f32 { if st.cfg.bar.classic { CLASSIC_H } else { STRIP } }
+pub fn classic_rect(st: &State, ctx: Ctx) -> Rect {
+    rect(0.0, if st.cfg.bar.edge == Edge::Bottom { ctx.h - CLASSIC_H } else { 0.0 }, ctx.w, CLASSIC_H)
+}
 
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
-    let gap = if st.pal.material { 4.0 } else { GAP };
+    let classic = st.cfg.bar.classic;
+    let grown = if classic { None } else { grown };
+    let gap = if classic { 2.0 } else if st.pal.material { 4.0 } else { GAP };
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
@@ -37,11 +44,41 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
         let far = |i: &Item<Island>| order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid);
-        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| (i.kind != Island::Desktop, far(i))).map(|i| i.kind) else { break };
+        let out = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| (i.kind != Island::Desktop, far(i))).map(|i| i.kind);
+        // On very narrow screens, keep Start/apps and status usable first.
+        let out = out.or_else(|| if classic && room < least { [Island::RustShell, Island::Pill].into_iter().find(|k| items.iter().any(|i| i.kind == *k)) } else { None });
+        let Some(out) = out else { break };
         items.retain(|i| i.kind != out);
     }
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
         i.w = bar::size(st, sh, *ctx, Island::Apps).0;
+    }
+    if classic {
+        // Widgets stay at the left, the Start/apps group is centred as space allows,
+        // and notification area/clock/desktop are anchored at the right edge.
+        let group = |i| match i { Island::Apps => 1, Island::Tray => 2, Island::Status => 3, Island::Desktop => 4, _ => 0 };
+        items.sort_by_key(|i| group(i.kind));
+        let mut left = MARGIN;
+        let mut right = ctx.w - MARGIN;
+        let mut result = Vec::new();
+        let y = classic_rect(st, *ctx).cy();
+        let place = |i: &Item<Island>, x| {
+            let h = if i.kind == Island::Pill { bar::pill_height(st) } else { bar::PILL_H };
+            let top = if h > CLASSIC_H { if st.cfg.bar.edge == Edge::Bottom { ctx.h - h } else { 0.0 } } else { y - h / 2.0 };
+            (i.kind, rect(x, top, i.w, h))
+        };
+        for i in items.iter().filter(|i| group(i.kind) == 0) {
+            result.push(place(i, left)); left += i.w + gap;
+        }
+        for i in items.iter().rev().filter(|i| group(i.kind) >= 2) {
+            right -= i.w; result.push(place(i, right)); right -= gap;
+        }
+        if let Some(i) = items.iter().find(|i| i.kind == Island::Apps) {
+            let x = ((ctx.w - i.w) / 2.0).clamp(left, (right - i.w).max(left));
+            result.push(place(i, x));
+        }
+        result.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+        return result;
     }
     let mut placed = row(&items, ctx.w, gap);
     if let Some((i, s)) = grown {
@@ -71,8 +108,8 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
-    let gap = if st.cfg.bar.magnify { 16.0 } else { 10.0 };
-    let inset = MARGIN + bar::pill_height(st) + gap;
+    let gap = if st.cfg.bar.magnify && !st.cfg.bar.classic { 16.0 } else { 10.0 };
+    let inset = if st.cfg.bar.classic { CLASSIC_H.max(bar::pill_height(st)) + gap } else { MARGIN + bar::pill_height(st) + gap };
     let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
     let h = size.1.min((ctx.h - inset - MARGIN).max(1.0));
     let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
@@ -111,6 +148,31 @@ mod tests {
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
     }
+    #[test]
+    fn classic_taskbar_is_edge_to_edge_and_keeps_apps_and_tray_separate() {
+        let sh = shared();
+        for width in [1920.0, 1366.0, 800.0, 540.0] {
+            for edge in [Edge::Top, Edge::Bottom] {
+                let (mut ctx, mut st) = screen(width, 1080.0);
+                st.cfg.bar.classic = true;
+                st.cfg.bar.edge = edge;
+                st.cfg.bar.order = Island::ALL.to_vec();
+                st.cfg.general.greeting = true;
+                let r = classic_rect(&st, ctx);
+                assert_eq!((r.x, r.w, r.h), (0.0, width, CLASSIC_H));
+                assert_eq!(strip(&st), CLASSIC_H);
+                let before = st.cfg.bar.order.clone();
+                let parts = islands(&st, &sh, &mut ctx, None);
+                assert!(parts.iter().any(|p| p.0 == Island::Apps));
+                assert!(parts.iter().any(|p| p.0 == Island::Status));
+                assert!(parts.windows(2).all(|p| p[0].1.right() <= p[1].1.x + 0.1), "{parts:?}");
+                assert!(parts.iter().all(|p| p.1.x >= r.x && p.1.right() <= r.right() && p.1.y >= r.y && p.1.bottom() <= r.bottom()), "{parts:?}");
+                assert_eq!(parts, islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 700.0)))));
+                assert_eq!(st.cfg.bar.order, before);
+            }
+        }
+    }
+
     #[test]
     fn tray_only_takes_space_for_visible_pins() {
         let sh = shared();

@@ -508,3 +508,10 @@ Show desktop · Win+D = Pulpit · Win+D
 Show desktop or restore windows · Win+D = Pokaż pulpit lub przywróć okna · Win+D
 Clipboard history is off = Historia schowka jest wylaczona
 Clipboard is busy = Schowek jest zajety, sprobuj ponownie
+
+Taskbar style = Styl paska zadań
+Classic = Klasyczny
+Taskbar items = Elementy paska zadań
+Switch to islands = Przełącz na wyspy
+Switch to classic = Przełącz na klasyczny
+For an always visible taskbar, set auto-hide to Never. Fullscreen protection still applies. = Aby pasek był stale widoczny, ustaw automatyczne ukrywanie na Nigdy. Ochrona pełnego ekranu nadal działa.

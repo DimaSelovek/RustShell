@@ -180,6 +180,8 @@ pub struct Look {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
+    /// A continuous, edge-to-edge taskbar; island order remains saved independently.
+    pub classic: bool,
     pub edge: Edge,
     pub order: Vec<Island>,
     pub show_desktop: bool,
@@ -351,6 +353,7 @@ impl Default for Bar {
     fn default() -> Self {
         use Island::*;
         Self {
+            classic: false,
             edge: Edge::Bottom,
             order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, Desktop],
             show_desktop: true,
@@ -500,6 +503,17 @@ mod tests {
         assert_eq!(restored.look.tint, 0.47);
     }
     use super::*;
+    #[test]
+    fn classic_taskbar_is_opt_in_and_preserves_island_preferences() {
+        let mut cfg = Config::parse("[bar]\nmagnify = true\nfloating_panels = false");
+        assert!(!cfg.bar.classic);
+        let before = cfg.bar.clone();
+        cfg.bar.classic = true;
+        let mut saved = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert!(saved.bar.classic);
+        saved.bar.classic = false;
+        assert_eq!(saved.bar, before);
+    }
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {
         let mut c = Config::parse("[bar]\nmagnify = false");

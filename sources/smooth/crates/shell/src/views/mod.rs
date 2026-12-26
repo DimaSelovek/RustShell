@@ -188,6 +188,7 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 
 /// Corner radius of the glass.
 pub fn radius(st: &State, w: &What, h: f32) -> f32 {
+    if st.cfg.bar.classic && matches!(w, What::Island(_)) { return 8.0; }
     if st.pal.material {
         match w {
             What::Island(_) => return h * 0.5,

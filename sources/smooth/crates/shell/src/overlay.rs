@@ -46,7 +46,7 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.floating_panels || *w == What::Start {
+    if st.cfg.bar.classic || st.cfg.bar.floating_panels || *w == What::Start {
         None
     } else {
         panel_owner(w)
@@ -140,6 +140,9 @@ pub struct Overlay {
     /// The islands, and what opens above them.
     bars: ContainerVisual,
     panels: ContainerVisual,
+    classic_bg: SpriteVisual,
+    classic_color: Option<smooth_core::color::Color>,
+    classic_on: bool,
     touch: Touch,
     style: GlassStyle,
     wall: Option<Layer>,
@@ -191,6 +194,9 @@ impl Overlay {
         let root = c.CreateContainerVisual()?;
         target.SetRoot(&root)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
+        let classic_bg = c.CreateSpriteVisual()?;
+        classic_bg.SetOpacity(0.0)?;
+        bars.Children()?.InsertAtBottom(&classic_bg)?;
         let glow = st.pal.accent;
         let touch = Touch::new(gfx, (620.0 * scale, 150.0 * scale), glow.alpha(0.55))?;
         root.Children()?.InsertAtTop(&touch.visual)?;
@@ -206,6 +212,9 @@ impl Overlay {
             _target: target,
             bars,
             panels,
+            classic_bg,
+            classic_color: None,
+            classic_on: false,
             touch,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
             wall: None,
@@ -278,12 +287,12 @@ impl Overlay {
             self.strip = None;
             return;
         }
-        let height = (layout::STRIP * self.scale).round() as i32;
+        let height = (layout::strip(st) * self.scale).round() as i32;
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, st.cfg.bar.edge == Edge::Top, height);
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
+        let (m, h) = (&self.m, ((if st.cfg.bar.classic { layout::CLASSIC_H } else { layout::STRIP + 4.0 - layout::MARGIN }) * self.scale).round() as i32);
         match st.cfg.bar.edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
@@ -295,6 +304,7 @@ impl Overlay {
 
     /// Bring everything on this screen in line with the state.
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
+        self.classic_background(st, motion)?;
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
@@ -342,6 +352,7 @@ impl Overlay {
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
+                    s.set_flat(&cx, &self.style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
                     s.update(&cx, &what, *r, dirty, spring)?;
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
@@ -357,7 +368,8 @@ impl Overlay {
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    let mut s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
+                    s.set_flat(&cx, &self.style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -384,7 +396,7 @@ impl Overlay {
 
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
-        let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
+        let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify && !st.cfg.bar.classic).map(|i| i.1);
         // Re-anchor Start after layout, including when a media card appears or disappears.
         let mut panel = panel;
         if let Some(p) = panel.as_mut().filter(|p| p.what == What::Start) {
@@ -539,6 +551,27 @@ impl Overlay {
         [&self.sheet, &self.pop, &self.cargo].into_iter().flatten().flat_map(|s| s.page.out.thumbs.iter().map(move |(h, r)| (*h, px(r.offset(s.rect.x, s.rect.y), k)))).collect()
     }
 
+    fn classic_background(&mut self, st: &State, motion: Motion) -> Result<()> {
+        let on = st.cfg.bar.classic && self.side == Side::Here;
+        if on {
+            if !self.classic_on {
+                let r = px(layout::classic_rect(st, self.ctx), self.scale);
+                self.classic_bg.SetOffset(windows_numerics::Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+                self.classic_bg.SetSize(windows_numerics::Vector2 { X: r.w, Y: r.h })?;
+            }
+            let color = st.pal.solid;
+            if self.classic_color != Some(color) {
+                self.classic_bg.SetBrush(&self.gfx.compositor.CreateColorBrushWithColor(smooth_compose::glass::ui_color(color))?)?;
+                self.classic_color = Some(color);
+            }
+        }
+        if on != self.classic_on {
+            smooth_compose::glass::fade(&self.classic_bg, None, if on { 1.0 } else { 0.0 }, motion.popover(), Duration::ZERO)?;
+            self.classic_on = on;
+        }
+        Ok(())
+    }
+
     /// Take clicks exactly where there is glass.
     fn mask(&mut self, st: &State) {
         let k = self.scale;
@@ -548,6 +581,10 @@ impl Overlay {
             let strip = (2.0 * k).round().max(2.0) as i32;
             let y = if st.cfg.bar.edge == Edge::Bottom { self.m.h - strip } else { 0 };
             v.push((0, y, self.m.w, y + strip, 0));
+        }
+        if st.cfg.bar.classic && self.side == Side::Here {
+            let r = px(layout::classic_rect(st, self.ctx), k);
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
         let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect).collect();
         for r in resting {
@@ -623,7 +660,7 @@ impl Overlay {
             let below = || matches!(f.what, What::Island(_)).then(|| self.to_the_edge(st, f.rect)).filter(|e| e.contains(x, y)).map(|_| (x - f.rect.x, f.rect.h / 2.0));
             let (lx, ly) = f.local(x, y).or_else(below)?;
             Some((s, f.page.hit(lx, ly)))
-        })
+        }).or_else(|| (st.cfg.bar.classic && self.side == Side::Here && layout::classic_rect(st, self.ctx).contains(x, y)).then_some((Slot::Bar(Island::Apps), None)))
     }
     pub fn spot(&self, s: Slot, p: Place) -> Option<(&Spot, Rect)> {
         let f = self.surface(s)?;
@@ -712,6 +749,7 @@ impl Overlay {
         } else if was == Side::Gone {
             self.wake();
         }
+        let _ = self.classic_background(st, motion);
         self.mask(st);
     }
     fn wake(&mut self) {
@@ -740,6 +778,7 @@ impl Overlay {
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
+        if st.cfg.bar.classic { return; }
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
         let dy = if st.cfg.bar.edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
         let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
