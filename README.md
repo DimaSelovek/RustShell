@@ -1,5 +1,7 @@
 # RustShell 0.3.3 Preview · Windows 11 x64
 
+[**Rust · 97,79%** по данным GitHub Linguist для коммита `7f2f03a`](https://github.com/DimaSelovek/RustShell/actions/runs/51953344677)
+
 RustShell объединяет панель задач, меню «Пуск», переключатель окон, проводник и диспетчер задач в одном приложении для Windows 11.
 
 [Скачать для Windows x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.3/RustShell-0.3.3-win64.zip) · [Полные исходники](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.3/RustShell-0.3.3-source.zip)
