@@ -2,3 +2,9 @@
 *.patch text eol=lf
 *.cmd text eol=crlf
 *.png binary
+
+# RustShell workspace and local Rust dependencies built by build.ps1
+sources/smooth/crates/**/*.rs linguist-language=Rust linguist-detectable -linguist-vendored
+sources/WinRust/common/**/*.rs linguist-language=Rust linguist-detectable -linguist-vendored
+sources/WinRust/plugins/rust-explorer/**/*.rs linguist-language=Rust linguist-detectable -linguist-vendored
+sources/WinRust/plugins/rtaskmgr-win32/**/*.rs linguist-language=Rust linguist-detectable -linguist-vendored
