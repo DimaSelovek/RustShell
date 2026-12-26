@@ -74,7 +74,23 @@ pub fn theme_fixed_note() -> &'static str {
 
 /// What the window wears.
 pub fn current_theme(dark: bool) -> Theme {
-    if theme_fixed() { win98_theme() } else { theme(dark) }
+    if theme_fixed() { return win98_theme(); }
+    let mut t = theme(dark);
+    if let Some(p) = winrust_common::style::shell_tones(dark) {
+        let color = |c: u32| Rgb(c as u8, (c >> 8) as u8, (c >> 16) as u8);
+        t.bg = color(p.bg);
+        t.nav = color(p.hover);
+        t.panel = color(winrust_common::style::mix(p.hover, p.text, 0.045));
+        t.text = color(p.text);
+        t.dim = color(p.dim);
+        t.border = color(p.line);
+        t.sel = color(p.active);
+        t.hover = color(p.hover);
+        t.accent = color(p.accent);
+        t.heat0 = color(winrust_common::style::mix(p.bg, p.accent, 0.09));
+        t.heat1 = color(winrust_common::style::mix(p.bg, p.accent, 0.38));
+    }
+    t
 }
 
 pub fn theme(dark: bool) -> Theme {

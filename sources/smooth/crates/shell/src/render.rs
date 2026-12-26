@@ -5,7 +5,7 @@ use crate::ui::*;
 use crate::{layout, views};
 use smooth_compose::{Bitmap, Gfx, Painter};
 use smooth_core::agents::{Agent, Phase};
-use smooth_core::color::{rgb, Color, Palette};
+use smooth_core::color::{rgb, Color};
 use smooth_core::config::{Agents, Config, Island};
 use smooth_core::date::Date;
 use smooth_core::edit::TextBox;
@@ -39,7 +39,7 @@ pub fn run(args: &[String]) -> Result<()> {
         smooth_core::i18n::set_language(if has("pl") { Lang::Pl } else if has("en") { Lang::En } else { Lang::Ru });
         let gfx = Gfx::new()?;
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
-        let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
+        let mut st = demo(!has("light"), has("liquid"), val("wall"), val("accent").and_then(Color::parse));
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
@@ -50,7 +50,7 @@ pub fn run(args: &[String]) -> Result<()> {
             let mut icons = std::collections::HashMap::from([("Notes".to_string(), picture("icon"))]);
             icons.insert(format!("{}{}", crate::icons::FACE, val("face").unwrap_or("")), picture("face"));
             let staged = || {
-                let mut st = demo(!has("light"), None, val("accent").and_then(Color::parse));
+                let mut st = demo(!has("light"), has("liquid"), None, val("accent").and_then(Color::parse));
                 st.notes[0].face = val("face").map(|f| smooth_core::toast::Face { path: f.into(), round: true });
                 if let Some(p) = val("cover").and_then(|p| os::image::load(p, 640).ok()) {
                     let tint = smooth_core::color::accent(&p.rgba());
@@ -386,7 +386,47 @@ fn agent(title: &str, phase: Phase) -> Agent {
     Agent { id: title.into(), title: title.into(), project: "Notes".into(), run: String::new(), phase }
 }
 
+#[test]
+fn appearance_cards_switch_both_ways() -> Result<()> {
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let _queue = unsafe {
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_STA,
+        })?
+    };
+    let gfx = Gfx::new()?;
+    let ctx = Ctx { apps: 8, monitor: 1, w: 1366.0, h: 768.0 };
+    let page = What::Settings(Page::Look);
+    for dark in [true, false] {
+        let mut st = demo(dark, false, None, None);
+        for (next, material) in [("Liquid", false), ("Material", true)] {
+            let mut spots = vec![];
+            gfx.offscreen(612, 600, 1.0, |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                views::body(&mut ui, &page);
+                spots = ui.out.spots;
+            })?;
+            let card = spots.iter().find(|s| s.label == next).unwrap();
+            assert_eq!(card.role, Role::Radio(false));
+            assert_eq!(spots.iter().any(|s| matches!(s.act, Act::Slide(Slide::Tint))), !st.pal.material);
+            let Act::Set(select) = &card.act else { panic!("missing design action") };
+            select(&mut st.cfg);
+            st.pal = st.cfg.look.palette(dark, st.accent);
+            assert_eq!(st.pal.material, material);
+            assert_eq!(st.pal.dark, dark);
+        }
+    }
+    Ok(())
+}
+
 fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
+    if st.pal.material {
+        p.fill(r.offset(0.0, 3.0), radius, Color::BLACK.alpha(0.12));
+        p.fill(r, radius, st.pal.solid);
+        return;
+    }
     for i in (1..=14).rev() {
         let g = i as f32 * 1.6;
         p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(if st.pal.dark { 0.018 } else { 0.007 }));
@@ -478,8 +518,9 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
 }
 
 /// A made-up day, so that every view has something to show.
-fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
+fn demo(dark: bool, liquid: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
+    if liquid { cfg.look.design = smooth_core::config::Design::Liquid; }
     cfg.general.name = "Ada".into();
     cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Desktop, Island::Ai, Island::Disk];
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
@@ -510,7 +551,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         }
         st.wallpaper = Some(Bitmap::new(p.w, p.h, p.bgra));
     }
-    st.pal = Palette::new(dark, st.accent, st.cfg.look.tint);
+    st.pal = st.cfg.look.palette(dark, st.accent);
     let app = |id: &str, name: &str, t: &str| os::apps::App { id: id.into(), name: name.into(), target: t.into(), ..Default::default() };
     st.apps = vec![
         app("Microsoft.Windows.Explorer", "Explorer", ""),

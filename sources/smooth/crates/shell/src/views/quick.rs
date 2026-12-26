@@ -106,8 +106,10 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 #[allow(clippy::too_many_arguments)]
 fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act: Act, more: Option<Act>) {
     let c = ui.c;
-    ui.p.fill(r, 17.0, if on { c.accent.alpha(0.24) } else { c.card });
-    let s = ui.spot(r, &format!("{title}: {sub}"), 17.0, act);
+    let radius = if c.material && !on { r.h * 0.5 } else { 17.0 };
+    let active = if c.material { c.raised } else { c.accent.alpha(0.24) };
+    ui.p.fill(r, radius, if on { active } else { c.card });
+    let s = ui.spot(r, &format!("{title}: {sub}"), radius, act);
     s.role = Role::Toggle(on);
     let mut a = r.inset(11.0, 0.0);
     let i = a.cut_left(36.0).center(36.0, 36.0);
@@ -126,10 +128,13 @@ fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act
 fn small(ui: &mut Ui, r: Rect, glyph: char, label: &str, on: Option<bool>, act: Act) {
     let c = ui.c;
     let lit = on == Some(true);
-    ui.p.fill(r, 15.0, if lit { c.accent } else { c.card });
+    let radius = if c.material { if lit { 16.0 } else { 26.0 } } else { 15.0 };
+    ui.p.fill(r, radius, if lit { c.accent } else { c.card });
     ui.p.icon(glyph, rect(r.x, r.y + 9.0, r.w, 24.0), 17.0, if lit { c.on_accent } else { c.text });
-    ui.center(label, rect(r.x + 3.0, r.bottom() - 25.0, r.w - 6.0, 16.0), 10.8, 400, if lit { c.on_accent } else { c.dim });
-    let s = ui.spot(r, label, 15.0, act);
+    let caption = if glyph == g::ACCESS && smooth_core::i18n::russian() { "Доступность" } else { label };
+    ui.center(caption, rect(r.x + 3.0, r.bottom() - 25.0, r.w - 6.0, 16.0), 10.8, 400, if lit { c.on_accent } else { c.dim });
+    let s = ui.spot(r, label, radius, act);
+    if caption != label { s.tip = Some(label.into()); }
     if let Some(v) = on {
         s.role = Role::Toggle(v);
     }

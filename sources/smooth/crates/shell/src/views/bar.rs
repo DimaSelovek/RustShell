@@ -68,6 +68,16 @@ pub fn pill_height(st: &State) -> f32 {
 }
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
+    if c.material {
+        let area = ui.p.area();
+        let tone = match i {
+            Island::RustShell => c.solid.mix(c.good, 0.16),
+            Island::Desktop => c.accent,
+            Island::Pill | Island::Status => c.solid.mix(c.accent, 0.12),
+            _ => c.solid,
+        };
+        ui.p.fill(area, h / 2.0, tone);
+    }
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
@@ -330,9 +340,10 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Desktop => {
             f.add(H, |ui, r| {
                 let screen = r.center(16.0, 11.0).offset(0.0, -1.5);
-                ui.p.stroke(screen, 2.0, 1.5, c.text);
-                ui.p.fill(rect(screen.cx() - 0.75, screen.bottom(), 1.5, 3.0), 0.5, c.text);
-                ui.p.fill(rect(screen.cx() - 4.0, screen.bottom() + 2.5, 8.0, 1.5), 0.75, c.text);
+                let ink = if c.material { c.on_accent } else { c.text };
+                ui.p.stroke(screen, 2.0, 1.5, ink);
+                ui.p.fill(rect(screen.cx() - 0.75, screen.bottom(), 1.5, 3.0), 0.5, ink);
+                ui.p.fill(rect(screen.cx() - 4.0, screen.bottom() + 2.5, 8.0, 1.5), 0.75, ink);
             });
             return;
         }
@@ -484,6 +495,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
     f.add(SLOT, |ui, r| {
         let a = r.center(36.0, 32.0);
+        if c.material { ui.p.fill(a, 16.0, c.raised); }
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
         let s = ui.spot(a, "Пуск", 11.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
@@ -496,6 +508,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
             let alert = st.alert(t);
+            if c.material && on { ui.p.fill(r.center(38.0, 34.0), 12.0, c.well); }
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows", ["okno", "okna", "okien"])) };
             let s = ui.spot(r.center(38.0, 34.0), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));

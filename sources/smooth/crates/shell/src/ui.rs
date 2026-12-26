@@ -219,7 +219,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         h
     }
     pub fn card(&self, r: Rect) {
-        self.p.fill(r, 16.0, self.c.card);
+        self.p.fill(r, if self.c.material { 22.0 } else { 16.0 }, self.c.card);
     }
     /// Make an area clickable.
     pub fn spot(&mut self, r: Rect, label: &str, glow: f32, act: Act) -> &mut Spot {
@@ -246,10 +246,11 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn button(&mut self, r: Rect, glyph: Option<char>, label: &str, kind: Kind, act: Act) -> &mut Spot {
         let (bg, fg) = match kind {
             Kind::Primary => (self.c.accent, self.c.on_accent),
+            Kind::Normal if self.c.material => (self.c.raised, self.c.text),
             Kind::Normal => (self.c.track, self.c.text),
             Kind::Quiet => (Color::BLACK.alpha(0.0), self.c.dim),
         };
-        let q = (r.h / 2.0).min(14.0);
+        let q = if self.c.material { r.h / 2.0 } else { (r.h / 2.0).min(14.0) };
         self.p.fill(r, q, bg);
         match glyph {
             Some(gl) if label.is_empty() => self.p.icon(gl, r, 14.0, fg),
@@ -270,6 +271,19 @@ impl<'a, 'p> Ui<'a, 'p> {
         self.spot(r, label, radius, act).role = Role::Toggle(on);
     }
     fn draw_toggle(&self, r: Rect, pad: f32, on: bool) {
+        if self.c.material {
+            // Reserve the full row as a touch target, scaling the switch only in compact widgets.
+            let k = if r.h < 40.0 { 0.8 } else { 1.0 };
+            let t = rect(r.right() - pad - 52.0 * k, r.cy() - 16.0 * k, 52.0 * k, 32.0 * k);
+            self.p.fill(t, t.h / 2.0, if on { self.c.accent } else { self.c.well });
+            if on {
+                self.p.circle(t.right() - 16.0 * k, t.cy(), 12.0 * k, self.c.on_accent);
+            } else {
+                self.p.stroke(t.inset(k, k), 15.0 * k, 2.0 * k, self.c.faint);
+                self.p.circle(t.x + 16.0 * k, t.cy(), 8.0 * k, self.c.faint);
+            }
+            return;
+        }
         let t = rect(r.right() - pad - 42.0, r.cy() - 12.0, 42.0, 24.0);
         self.p.fill(t, 12.0, if on { self.c.accent } else { self.c.track });
         let x = if on { t.right() - 12.0 } else { t.x + 12.0 };
@@ -279,10 +293,22 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn slider(&mut self, r: Rect, value: f32, glyph: Option<char>, label: &str, slide: Slide) {
         let v = value.clamp(0.0, 1.0);
         let q = r.h / 2.0;
-        self.p.fill(r, q, self.c.track);
-        let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
-        self.p.fill(fill, q, self.c.accent);
-        if let Some(gl) = glyph {
+        let x = r.x + q + (r.w - r.h) * v;
+        if self.c.material {
+            let bar = r.inset(0.0, 5.0);
+            let gap = 6.0;
+            let active = rect(bar.x, bar.y, x - bar.x - gap, bar.h);
+            let rest = rect(x + gap, bar.y, bar.right() - x - gap, bar.h);
+            self.p.fill(active, bar.h * 0.5, self.c.accent);
+            self.p.fill(rest, bar.h * 0.5, self.c.track);
+            self.p.fill(rect(x - 2.0, r.y, 4.0, r.h), 2.0, self.c.accent);
+            if rest.w > 16.0 { self.p.circle(rest.right() - 8.0, rest.cy(), 2.0, self.c.accent); }
+        } else {
+            self.p.fill(r, q, self.c.track);
+            let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
+            self.p.fill(fill, q, self.c.accent);
+        }
+        if let Some(gl) = glyph.filter(|_| !self.c.material || x - r.x >= r.h + 4.0) {
             self.p.icon(gl, rect(r.x, r.y, r.h, r.h), (r.h * 0.44).min(17.0), self.c.on_accent);
         }
         let s = self.spot(r, label, q, Act::Slide(slide));
@@ -291,6 +317,26 @@ impl<'a, 'p> Ui<'a, 'p> {
         s.value = v;
     }
     pub fn segments(&mut self, r: Rect, items: &[(String, bool, Act)]) {
+        if self.c.material {
+            let count = items.len();
+            for (i, ((label, on, act), cell)) in items.iter().zip(r.columns(count, 2.0)).enumerate() {
+                let radius = cell.h * 0.5;
+                if *on {
+                    self.p.fill(cell, radius, self.c.accent);
+                } else {
+                    // Clip each half independently so only the outer corners are fully rounded.
+                    for (left, outer) in [(true, i == 0), (false, i + 1 == count)] {
+                        let x = if left { cell.x } else { cell.cx() };
+                        self.p.clip(rect(x, cell.y, cell.w * 0.5, cell.h));
+                        self.p.fill(cell, if outer { radius } else { 8.0 }, self.c.well);
+                        self.p.unclip();
+                    }
+                }
+                self.center(label, cell.inset(4.0, 0.0), 12.5, 600, if *on { self.c.on_accent } else { self.c.text });
+                self.spot(cell, label, if *on { radius } else { 8.0 }, act.clone()).role = Role::Radio(*on);
+            }
+            return;
+        }
         self.p.fill(r, 12.0, self.c.well);
         let cells = r.inset(3.0, 3.0).columns(items.len(), 3.0);
         for ((label, on, act), cell) in items.iter().zip(cells) {
@@ -304,13 +350,15 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
     pub fn field(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32) {
         let on = self.st.field == Some(f);
-        self.p.fill(r, (r.h / 2.0).min(14.0), if on { self.c.raised } else { self.c.well });
+        let radius = if self.c.material { r.h / 2.0 } else { (r.h / 2.0).min(14.0) };
+        self.p.fill(r, radius, if on { self.c.raised } else { self.c.well });
+        if self.c.material && on { self.p.stroke(r.inset(1.0, 1.0), radius, 2.0, self.c.accent); }
         let mut a = r.inset(14.0, 0.0);
         if let Some(gl) = glyph {
             self.p.icon(gl, a.cut_left(18.0), 15.0, self.c.dim);
             a.cut_left(8.0);
         }
-        let s = self.spot(r, placeholder, 14.0, Act::Field(f));
+        let s = self.spot(r, placeholder, radius, Act::Field(f));
         s.role = Role::Field;
         s.glow = None;
         self.edit(a, f, placeholder, size);

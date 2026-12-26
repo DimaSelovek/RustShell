@@ -39,7 +39,7 @@ pub fn idle() -> bool {
 
 /// What is remembered between two runs.
 pub fn memory_file() -> PathBuf {
-    crate::app::file("update.json")
+    crate::app::file("update-material.json")
 }
 fn exe() -> PathBuf {
     std::env::current_exe().unwrap_or_default()

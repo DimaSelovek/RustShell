@@ -49,6 +49,7 @@ choice!(
     /// What the disk island tells: the space that is left, or how busy the drive is.
     DiskShows { Free, Activity }
 );
+choice!(Design { Material, Liquid });
 choice!(Glass { Live, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -162,6 +163,7 @@ pub struct General {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    pub design: Design,
     pub theme: Theme,
     pub glass: Glass,
     /// 0.3 (clear) – 0.95 (nearly solid).
@@ -320,9 +322,19 @@ impl Default for General {
         }
     }
 }
+impl Look {
+    pub fn palette(&self, dark: bool, accent: crate::color::Color) -> crate::color::Palette {
+        match self.design {
+            Design::Material => crate::color::Palette::material(dark, accent),
+            Design::Liquid => crate::color::Palette::new(dark, accent, self.tint),
+        }
+    }
+}
+
 impl Default for Look {
     fn default() -> Self {
         Self {
+            design: Design::Material,
             theme: Theme::Auto,
             glass: Glass::Live,
             tint: 0.62,
@@ -477,6 +489,16 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn design_round_trip_preserves_glass_settings() {
+        let mut cfg = Config::parse("[look]\nglass = 'wallpaper'\ntint = 0.47");
+        assert_eq!(cfg.look.design, Design::Material);
+        cfg.look.design = Design::Liquid;
+        let restored = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert_eq!(restored.look, cfg.look);
+        assert_eq!(restored.look.glass, Glass::Wallpaper);
+        assert_eq!(restored.look.tint, 0.47);
+    }
     use super::*;
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {

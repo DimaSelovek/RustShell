@@ -237,6 +237,7 @@ impl Overlay {
         Ok(o)
     }
     fn shadow(st: &State) -> f32 {
+        if st.pal.material { return if st.pal.dark { 0.42 } else { 0.26 }; }
         if st.pal.dark {
             1.0
         } else {

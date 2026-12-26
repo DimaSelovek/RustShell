@@ -429,7 +429,7 @@ impl State {
         let accent = smooth_core::color::rgb(0x7aa2f7);
         let now = os::util::local_now();
         State {
-            pal: Palette::new(true, accent, cfg.look.tint),
+            pal: cfg.look.palette(true, accent),
             cfg,
             eco: Default::default(),
             preview: false,

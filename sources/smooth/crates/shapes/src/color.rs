@@ -120,6 +120,7 @@ pub fn readable(mut out: Color) -> Color {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
+    pub material: bool,
     pub dark: bool,
     pub text: Color,
     pub dim: Color,
@@ -146,6 +147,37 @@ pub struct Palette {
 }
 
 impl Palette {
+    /// Opaque tonal surfaces. Use the same seed as Liquid, with separate
+    /// lightness targets for surfaces, controls and their foregrounds.
+    pub fn material(dark: bool, seed: Color) -> Self {
+        let (h, s, _) = seed.hsl();
+        let tone = |sat: f32, d: f32, l: f32| Color::from_hsl(h, sat, if dark { d } else { l });
+        let solid = tone(0.16, 0.095, 0.972);
+        let card = tone(0.15, 0.148, 0.929);
+        let text = tone(0.20, 0.945, 0.124);
+        let mut accent = tone(s.clamp(0.46, 0.88), 0.81, 0.40);
+        let on_accent = tone(0.52, 0.12, 1.0);
+        let pole = if dark { Color::WHITE } else { Color::BLACK };
+        while accent.contrast(card) < 4.5 || accent.contrast(on_accent) < 4.5 {
+            accent = accent.mix(pole, 0.08);
+        }
+        Self {
+            material: true, dark, solid, card, text, accent, on_accent,
+            dim: tone(0.16, 0.81, 0.30),
+            faint: tone(0.12, 0.71, 0.36),
+            track: tone(0.18, 0.265, 0.83),
+            well: tone(0.18, 0.205, 0.875),
+            raised: card.mix(accent, 0.18),
+            glow: text.alpha(0.09),
+            line: text.alpha(0.15),
+            tint: (solid, solid),
+            rim: solid.alpha(0.0),
+            good: rgb(if dark { 0xa2e8c0 } else { 0x116c48 }),
+            warn: rgb(if dark { 0xffd39c } else { 0x875200 }),
+            bad: rgb(if dark { 0xffb4ab } else { 0xba1a1a }),
+        }
+    }
+
     pub fn new(dark: bool, accent: Color, strength: f32) -> Self {
         let (h, _, _) = accent.hsl();
         let strength = strength.clamp(0.3, 0.95);
@@ -154,6 +186,7 @@ impl Palette {
             let base = Color::from_hsl(h, 0.16, 0.075);
             let deep = Color::from_hsl(h, 0.20, 0.055);
             Self {
+                material: false,
                 dark,
                 text: rgb(0xf6f6f8),
                 dim: Color::WHITE.alpha(0.66),
@@ -182,6 +215,7 @@ impl Palette {
                 accent = accent.mix(Color::BLACK, 0.06);
             }
             Self {
+                material: false,
                 dark,
                 text: rgb(0x16161a),
                 dim: Color::BLACK.alpha(0.62),
@@ -208,6 +242,22 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn material_contrast_and_opacity() {
+        for h in (0..360).step_by(5) {
+            for dark in [true, false] {
+                let p = Palette::material(dark, Color::from_hsl(h as f32, 0.9, 0.5));
+                assert_eq!(p.tint, (p.solid, p.solid));
+                assert_eq!(p.solid.a, 1.0);
+                assert!(p.accent.contrast(p.on_accent) >= 4.5);
+                for bg in [p.solid, p.card] {
+                    for fg in [p.text, p.dim, p.faint, p.accent] {
+                        assert!(fg.contrast(bg) >= 4.5, "{h} {dark} {fg:?} {bg:?}");
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn hsl_round_trip() {
         for c in [0x336699, 0xffcc00, 0x10ff80, 0x7f7f7f, 0xd76689] {

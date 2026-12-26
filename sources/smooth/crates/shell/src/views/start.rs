@@ -79,6 +79,7 @@ pub fn draw(ui: &mut Ui) {
         (g::SETTINGS, tr("Windows settings"), Act::Url("ms-settings:".into())),
     ] {
         let b = foot.cut_right(40.0);
+        if c.material { ui.p.fill(b.center(36.0, 36.0), 18.0, c.raised); }
         ui.icon_button(b.center(36.0, 36.0), gl, l, act).tip = Some(l.into());
     }
 }
@@ -93,6 +94,7 @@ fn recent(st: &State) -> usize {
 fn tile(ui: &mut Ui, r: Rect, id: &str) {
     let name = ui.st.app_name(id);
     let q = r.inset(4.0, 3.0);
+    if ui.c.material { ui.p.fill(q, 16.0, ui.c.card); }
     ui.spot(q, &name, 16.0, Act::Launch(id.into())).alt = Act::Open(What::Menu(Menu::StartApp(id.into())));
     let key = ui.st.cfg.bar.icons.get(id).map_or(id, |s| s.as_str());
     ui.picture(&IconRef::App(key.into()), rect(q.cx() - 20.0, q.y + 12.0, 40.0, 40.0));
@@ -117,6 +119,7 @@ pub fn body(ui: &mut Ui) {
         for row in st.recent[..recent(st)].chunks(2) {
             for ((name, path), mut r) in row.iter().zip(a.cut_top(48.0).columns(2, 6.0)) {
                 r = r.inset(2.0, 2.0);
+                if c.material { ui.p.fill(r, 12.0, c.card); }
                 ui.spot(r, name, 12.0, Act::Url(path.clone())).alt = Act::Open(What::Menu(Menu::File(path.clone())));
                 r.cut_left(8.0);
                 ui.picture(&IconRef::File(path.clone()), r.cut_left(28.0).center(26.0, 26.0));

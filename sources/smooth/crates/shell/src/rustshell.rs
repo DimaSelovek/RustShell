@@ -75,7 +75,13 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
     let mut head = a.cut_top(30.0);
     ui.icon_button(head.cut_right(30.0), g::CLOSE, "Закрыть", Act::Close);
     ui.text("RustShell", head.cut_left(101.0), 21.0, 650, c.text);
-    ui.text(concat!(env!("CARGO_PKG_VERSION"), "  /  ТЕСТ"), head, 11.0, 600, c.dim);
+    if c.material {
+        let badge = head.cut_left(86.0).center(80.0, 24.0);
+        ui.p.fill(badge, 12.0, c.raised);
+        ui.center("Material", badge, 12.0, 600, c.text);
+    } else {
+        ui.text(concat!(env!("CARGO_PKG_VERSION"), "  /  ТЕСТ"), head, 11.0, 600, c.dim);
+    }
     a.cut_top(13.0);
     let buttons = a.cut_top(40.0).columns(3, 7.0);
     ui.button(buttons[0], Some(g::FOLDER), "Файлы", Kind::Normal, Act::Tool(Tool::Explorer));
@@ -122,7 +128,11 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
     }
     a.cut_top(14.0);
     let card = a.cut_top(180.0);
-    ui.card(card);
+    if c.material {
+        ui.p.fill(card, 22.0, c.solid.mix(c.good, 0.10));
+    } else {
+        ui.card(card);
+    }
     let mut inner = card.inset(14.0, 10.0);
     let mut row = inner.cut_top(31.0);
     ui.toggle(row, 0.0, 12.0, cfg.auto_sleep, "Автоотключение",

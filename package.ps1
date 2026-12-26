@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 & .\build.ps1 -Offline:$Offline
-$name = 'RustShell-0.3.4'
+$name = 'RustShell-0.3.4-Material'
 $output = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $output | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -20,7 +20,7 @@ function New-ReleaseArchive([string]$Kind, [scriptblock]$Write) {
 $checksums = @(
     New-ReleaseArchive 'source' {
         param($zip)
-        foreach ($path in @('README.md','SOURCE.md','LICENSE','.gitignore','.gitattributes','build.ps1','package.ps1','Preview.cmd','Restore-Windows.cmd','docs/panel.png','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','patches/smooth.patch','patches/WinRust.patch','cfg-tools/CFG-README.txt','cfg-tools/Config-Tools.ps1','cfg-tools/Export-CFG.cmd','cfg-tools/Import-CFG.cmd','cfg-tools/RustShell.cfg')) {
+        foreach ($path in @('README.md','SOURCE.md','LICENSE','.gitignore','.gitattributes','build.ps1','package.ps1','Preview.cmd','Restore-Windows.cmd','docs/panel.png','docs/appearance.png','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','patches/smooth.patch','patches/WinRust.patch','cfg-tools/CFG-README.txt','cfg-tools/Config-Tools.ps1','cfg-tools/Export-CFG.cmd','cfg-tools/Import-CFG.cmd','cfg-tools/RustShell.cfg')) {
             Add-ArchiveFile $zip $path "$name-source/$path"
         }
         $files = git -c core.quotepath=false ls-files -- sources
@@ -31,12 +31,12 @@ $checksums = @(
     }
     New-ReleaseArchive 'win64' {
         param($zip)
-        foreach ($path in @('RustShell.exe','README.md','SOURCE.md','Preview.cmd','Restore-Windows.cmd','docs/panel.png','licenses/GPL-3.0.txt','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','CFG-README.txt','Config-Tools.ps1','Export-CFG.cmd','Import-CFG.cmd','RustShell.cfg')) {
+        foreach ($path in @('RustShell.exe','README.md','SOURCE.md','Preview.cmd','Restore-Windows.cmd','docs/panel.png','docs/appearance.png','licenses/GPL-3.0.txt','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','CFG-README.txt','Config-Tools.ps1','Export-CFG.cmd','Import-CFG.cmd','RustShell.cfg')) {
             Add-ArchiveFile $zip "$name/$path" "$name/$path"
         }
     }
 )
-Copy-Item -LiteralPath "$PSScriptRoot/$name/RustShell.exe" -Destination "$output/RustShell.exe" -Force
-$checksums += (Get-FileHash -LiteralPath "$output/RustShell.exe" -Algorithm SHA256).Hash.ToLowerInvariant() + "  RustShell.exe"
-$checksums | Set-Content "$output/SHA256SUMS.txt" -Encoding ascii
+Copy-Item -LiteralPath "$PSScriptRoot/$name/RustShell.exe" -Destination "$output/RustShell-Material.exe" -Force
+$checksums += (Get-FileHash -LiteralPath "$output/RustShell-Material.exe" -Algorithm SHA256).Hash.ToLowerInvariant() + "  RustShell-Material.exe"
+$checksums | Set-Content "$output/SHA256SUMS-Material.txt" -Encoding ascii
 $checksums

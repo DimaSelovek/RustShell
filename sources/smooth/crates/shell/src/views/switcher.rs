@@ -51,6 +51,7 @@ pub fn draw(ui: &mut Ui) {
         let id = st.owner.get(hwnd).cloned().unwrap_or_default();
         let r = rect(left + (i % cols) as f32 * w, a.y + (i / cols) as f32 * h, w, h).inset(4.0, 4.0);
         let on = i == st.selected;
+        if c.material { ui.p.fill(r, 16.0, if on { c.raised } else { c.card }); }
         if on {
             ui.out.ring = Some((r, 16.0));
         }

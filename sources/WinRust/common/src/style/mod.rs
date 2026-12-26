@@ -191,8 +191,32 @@ fn reload_manual_style() {
 }
 
 /// The style this program shows: the shared one, unless it has its own (`set_own_style`).
+// Process-local colours for RustShell's embedded tools. Never write these to WinRust settings.
+static SHELL_TONES: std::sync::OnceLock<([Pal; 2], bool)> = std::sync::OnceLock::new();
+
+pub fn set_shell_tones(light: Pal, dark: Pal, prefer_dark: bool) {
+    let _ = SHELL_TONES.set(([light, dark], prefer_dark));
+}
+
+fn shell_dark() -> Option<bool> {
+    let (_, dark) = SHELL_TONES.get()?;
+    if own::active().is_some() || bar_style() != Style::Normal || custom_colors().is_some() {
+        return None;
+    }
+    Some(*dark)
+}
+
+pub fn shell_tones(dark: bool) -> Option<&'static Pal> {
+    shell_dark()?;
+    Some(&SHELL_TONES.get()?.0[dark as usize])
+}
+
 pub fn style() -> Style {
-    own::active().unwrap_or_else(bar_style)
+    match shell_dark() {
+        Some(true) => Style::Win11Dark,
+        Some(false) => Style::Win11Light,
+        None => own::active().unwrap_or_else(bar_style),
+    }
 }
 
 /// The shared style, which the bar shows. The file is read again within a second of a change, so a program that missed the broadcast still follows.

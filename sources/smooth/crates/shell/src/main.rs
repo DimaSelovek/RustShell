@@ -40,14 +40,43 @@ const HELP: &str = "RustShell [option]
 /// How long to wait for Explorer where there is nothing else to do.
 const PATIENCE: Duration = Duration::from_secs(2);
 
+fn tool_appearance() {
+    use smooth_core::color::{rgb, Color};
+    use smooth_core::config::{Config, Design, Theme};
+    use winrust_common::style::{self, Pal};
+    let look = Config::load(&app::file("config.toml")).look;
+    if look.design != Design::Material { return; }
+    let system = util::system_look();
+    let dark = match look.theme {
+        Theme::Dark => true,
+        Theme::Light => false,
+        Theme::Auto => system.dark,
+    };
+    let seed = Color::parse(&look.accent).or_else(|| system.accent.map(rgb)).unwrap_or(rgb(0x7aa2f7));
+    let native = |c: Color| {
+        let byte = |v: f32| (v * 255.0).round() as u8;
+        style::rgb(byte(c.r), byte(c.g), byte(c.b))
+    };
+    let palette = |dark| {
+        let p = look.palette(dark, seed);
+        Pal {
+            bg: native(p.solid), hover: native(p.card), active: native(p.raised),
+            line: native(p.solid.mix(p.text, 0.15)), accent: native(p.accent),
+            text: native(p.text), dim: native(p.dim),
+        }
+    };
+    style::set_shell_tones(palette(false), palette(true), dark);
+}
+
 fn main() {
     // Each role owns its own Win32 event loop. Dispatch before taking the shell mutex.
     let args: Vec<String> = winrust_common::launch::args().skip(1).collect();
     if let Some(first) = args.first() {
+        let files = || { tool_appearance(); rust_explorer::run() };
         match first.as_str() {
-            "--tasks" | "--real-taskmgr" => return rtaskmgr_win32::run(),
-            "--files" | "--bin" | "--new-window" => return rust_explorer::run(),
-            s if std::path::Path::new(s).is_absolute() || s.starts_with("/select,") => return rust_explorer::run(),
+            "--tasks" | "--real-taskmgr" => { tool_appearance(); return rtaskmgr_win32::run(); }
+            "--files" | "--bin" | "--new-window" => return files(),
+            s if std::path::Path::new(s).is_absolute() || s.starts_with("/select,") => return files(),
             _ => {}
         }
     }

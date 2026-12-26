@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference='Stop'
 $allowed=[ordered]@{
  general=@('auto_sleep','greeting','sleep_seconds','language','size','replace_taskbar','win_key','alt_tab','win_e','task_manager_key','media_keys','clips_key','clock','week_starts_monday')
- look=@('theme','glass','tint','accent','style','speed','marquee','album_colour')
+ look=@('design','theme','glass','tint','accent','style','speed','marquee','album_colour')
  bar=@('edge','show_desktop','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
  home=@('media','timer','stash','todo','notifications','calendar','focus_minutes')
  search=@('engine','files','recent','all_apps')

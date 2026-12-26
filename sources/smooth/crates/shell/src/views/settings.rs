@@ -36,21 +36,29 @@ fn page(p: Page) -> (char, &'static str) {
 pub fn draw(ui: &mut Ui, p: Page) {
     let c = ui.c;
     let mut a = ui.p.area();
-    let mut nav = a.cut_left(NAV).inset(12.0, 14.0);
+    let rail = a.cut_left(NAV);
+    if c.material {
+        ui.p.fill(rail.inset(6.0, 6.0), 23.0, c.card);
+    }
+    let mut nav = rail.inset(12.0, 14.0);
     let mut top = nav.cut_top(46.0);
     top.cut_left(8.0);
     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
     top.cut_left(10.0);
-    ui.text("RustShell", top, 15.0, 600, c.text);
+    ui.text("RustShell", top, if c.material { 18.0 } else { 15.0 }, 600, c.text);
     nav.cut_top(6.0);
     for x in Page::ALL {
         let r = nav.cut_top(40.0).inset(0.0, 1.5);
         let on = x == p;
         let (gl, name) = page(x);
         if on {
-            ui.out.ring = Some((r, 12.0));
+            if c.material {
+                ui.p.fill(r, r.h * 0.5, c.raised);
+            } else {
+                ui.out.ring = Some((r, 12.0));
+            }
         }
-        ui.spot(r, name, 12.0, Act::Open(What::Settings(x))).role = Role::Radio(on);
+        ui.spot(r, name, if c.material { r.h * 0.5 } else { 12.0 }, Act::Open(What::Settings(x))).role = Role::Radio(on);
         let mut q = r.inset(11.0, 0.0);
         ui.p.icon(gl, q.cut_left(18.0), 15.0, if on { c.accent } else { c.dim });
         q.cut_left(11.0);
@@ -59,11 +67,11 @@ pub fn draw(ui: &mut Ui, p: Page) {
             ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
         }
     }
-    ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line);
+    if !c.material { ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line); }
     let mut a = a.inset(26.0, 16.0);
     let mut head = a.cut_top(42.0);
     ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
-    ui.text(page(p).1, head, 20.0, 600, c.text);
+    ui.text(page(p).1, head, if c.material { 25.0 } else { 20.0 }, 600, c.text);
     a.cut_top(8.0);
     // Measure the page by laying it out without painting.
     let h = {
@@ -88,11 +96,57 @@ struct List<'u, 'a, 'p> {
 type Pick<'x> = (&'x str, bool, Change);
 
 impl List<'_, '_, '_> {
+    fn design_picker(&mut self) {
+        use smooth_core::color::{rgb, Color};
+        let row = self.a.cut_top(104.0).inset(0.0, 6.0);
+        if self.dry { return; }
+        let c = self.ui.c;
+        for ((design, name, sub), r) in [
+            (Design::Liquid, "Liquid", tr("Glass")),
+            (Design::Material, "Material", tr("Tonal surfaces")),
+        ].into_iter().zip(row.columns(2, 10.0)) {
+            let on = self.ui.st.cfg.look.design == design;
+            let mat = design == Design::Material;
+            self.ui.p.fill(r, 20.0, if on { c.raised } else { c.card });
+            if on { self.ui.p.stroke(r.inset(1.0, 1.0), 19.0, 2.0, c.accent); }
+            let mut line = r.inset(14.0, 0.0);
+            let art = line.cut_left(86.0).center(86.0, 64.0);
+            let p = &self.ui.p;
+            if mat {
+                p.fill(art, 13.0, rgb(0x232839));
+                p.fill(rect(art.x+7.0, art.y+7.0, 43.0, 29.0), 10.0, rgb(0xb7caff));
+                p.circle(art.x+64.0, art.y+21.5, 14.5, rgb(0xc5e7cc));
+                p.fill(rect(art.x+7.0, art.y+41.0, 72.0, 16.0), 8.0, rgb(0x494e66));
+                p.fill(rect(art.x+10.0, art.y+44.0, 30.0, 10.0), 5.0, rgb(0xffd5ba));
+            } else {
+                p.fill_gradient(art, 13.0, &[(0.0, rgb(0x4478d9)), (1.0, rgb(0xdc88aa))], true);
+                for (dx, dy) in [(9.0, 8.0), (26.0, 21.0)] {
+                    let pane = rect(art.x+dx, art.y+dy, 50.0, 35.0);
+                    p.fill(pane, 10.0, Color::WHITE.alpha(0.23));
+                    p.stroke(pane, 10.0, 1.0, Color::WHITE.alpha(0.56));
+                }
+            }
+            line.cut_left(14.0);
+            let check = line.cut_right(24.0).center(22.0, 22.0);
+            if on {
+                p.circle(check.cx(), check.cy(), 11.0, c.accent);
+                p.icon(g::CHECK, check, 12.0, c.on_accent);
+            } else {
+                p.ring(check.cx(), check.cy(), 9.0, 1.5, 1.0, c.faint, c.faint);
+            }
+            self.ui.text(name, rect(line.x, line.cy()-22.0, line.w, 24.0), 17.0, 600, c.text);
+            self.ui.text(sub, rect(line.x, line.cy()+3.0, line.w, 19.0), 12.0, 400, c.dim);
+            let s = self.ui.spot(r, name, 20.0, Act::Set(Rc::new(move |cfg| cfg.look.design = design)));
+            s.role = Role::Radio(on);
+            s.detail = tr("Design").into();
+        }
+    }
+
     fn section(&mut self, s: &str) {
         self.a.cut_top(8.0);
         let r = self.a.cut_top(28.0);
         if !self.dry {
-            self.ui.text(s, r.inset(4.0, 0.0), 12.5, 600, self.ui.c.dim);
+            self.ui.text(s, r.inset(4.0, 0.0), 12.5, 600, if self.ui.c.material { self.ui.c.accent } else { self.ui.c.dim });
         }
     }
     /// Inline controls use the padded content area. A switch uses the entire card.
@@ -120,7 +174,7 @@ impl List<'_, '_, '_> {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
     fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
-        if let Some(r) = self.card(title, sub, 44.0) {
+        if let Some(r) = self.card(title, sub, if self.ui.c.material { 52.0 } else { 44.0 }) {
             self.ui.toggle(r, ROW_PAD, ROW_RADIUS, on, title, act);
         }
     }
@@ -210,16 +264,18 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
-            l.section(tr("Glass"));
+            l.design_picker();
             l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
-            l.pick(
-                tr("Background"),
-                tr("Live blurs what is behind; wallpaper costs less"),
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
-            );
-            if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
-                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
-                l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
+            if cfg.look.design == Design::Liquid {
+                l.pick(
+                    tr("Background"),
+                    tr("Live blurs what is behind; wallpaper costs less"),
+                    picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                );
+                if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
+                    let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                    l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
+                }
             }
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
