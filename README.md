@@ -1,6 +1,6 @@
 # RustShell Material Expressive · 0.3.6 Preview · Windows 11 x64
 
-**Настройки → Оформление** позволяют переключаться между Material и Liquid во время работы. В этой ветке по умолчанию включён Material. Основная ветка [main](https://github.com/DimaSelovek/RustShell/tree/main) сохраняет исходный Liquid.
+**Настройки → Оформление** позволяют переключаться между Material и Liquid во время работы. В основной ветке по умолчанию включён Material; прежний Liquid остаётся доступен в настройках. Ветка [material](https://github.com/DimaSelovek/RustShell/tree/material) также содержит обе темы.
 
 ![Панель Material Expressive](docs/expressive-bar.png)
 
@@ -29,7 +29,7 @@
 
 RustShell объединяет панель задач, меню «Пуск», переключатель окон, проводник и диспетчер задач в одном приложении для Windows 11.
 
-[Скачать релиз 0.3.6 Expressive](https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.6) · [Исходники Material](https://github.com/DimaSelovek/RustShell/tree/material) · [Как собрать](#происхождение-и-сборка)
+[Скачать релиз 0.3.6 Expressive](https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.6) · [Исходники](https://github.com/DimaSelovek/RustShell/tree/main) · [Как собрать](#происхождение-и-сборка)
 
 **Показать рабочий стол** — нажмите на отдельный значок монитора на панели. Повторное нажатие вернёт окна. Кнопка запоминает свёрнутые ею окна. Её можно перетаскивать вдоль панели. Системное сочетание **Win+D** работает отдельно. В классическом виде рабочий стол открывает тонкая кнопка у правого края. Видимость меняется в разделе **Настройки → Панель → Рабочий стол · Win+D**.
 
