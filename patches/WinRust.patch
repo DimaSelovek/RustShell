@@ -1,0 +1,210 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3883024..ca0f673 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2502,7 +2502,6 @@ dependencies = [
+ name = "rtaskmgr-win32"
+ version = "0.1.0"
+ dependencies = [
+- "embed-resource",
+  "native-windows-gui",
+  "sysinfo",
+  "winapi",
+@@ -2515,7 +2514,6 @@ dependencies = [
+ name = "rust-explorer"
+ version = "0.1.0"
+ dependencies = [
+- "embed-resource",
+  "sevenz-rust2",
+  "windows 0.62.2",
+  "windows-core 0.62.2",
+diff --git a/plugins/rtaskmgr-win32/Cargo.toml b/plugins/rtaskmgr-win32/Cargo.toml
+index 929cfde..798b7de 100644
+--- a/plugins/rtaskmgr-win32/Cargo.toml
++++ b/plugins/rtaskmgr-win32/Cargo.toml
+@@ -1,9 +1,14 @@
+ [package]
++autobins = false
+ name = "rtaskmgr-win32"
+ version = "0.1.0"
+ edition = "2024"
+ license = "MIT OR Apache-2.0"
+ 
++[lib]
++path = "src/main.rs"
++doctest = false
++
+ [dependencies]
+ winrust-picker = { path = "../rust-explorer/picker" }
+ winrust-common = { path = "../../common" }
+@@ -12,8 +17,5 @@ sysinfo = { version = "0.40.3", default-features = false, features = ["system",
+ winapi = { version = "0.3", features = ["debugapi", "winsvc", "processthreadsapi", "processtopologyapi", "winbase", "winnt", "handleapi", "shellapi", "errhandlingapi", "minwindef", "winuser", "wingdi", "winreg", "winerror", "sysinfoapi", "minwinbase", "windef", "commctrl", "commdlg", "winver", "psapi", "libloaderapi", "fileapi", "ioapiset", "ntdef", "setupapi", "guiddef", "securitybaseapi", "synchapi"] }
+ windows-sys = { version = "0.61.2", features = ["Win32_System_Diagnostics_Etw", "Win32_Foundation", "Win32_System_Time", "Win32_Security_WinTrust", "Win32_Security_Cryptography", "Win32_System_Performance", "Win32_System_EventLog", "Win32_UI_Controls_Dialogs", "Win32_Security_Authorization"] }
+ 
+-[build-dependencies]
+-embed-resource = "3"
+-
+ [lints]
+ workspace = true
+diff --git a/plugins/rtaskmgr-win32/build.rs b/plugins/rtaskmgr-win32/build.rs
+index 528a5dd..90f1356 100644
+--- a/plugins/rtaskmgr-win32/build.rs
++++ b/plugins/rtaskmgr-win32/build.rs
+@@ -1,7 +1,7 @@
+ fn main() {
+-    println!("cargo:rerun-if-changed=app.rc");
+-    println!("cargo:rerun-if-changed=app.ico");
++    // Unit tests link their own executable. RustShell itself supplies its own manifest.
+     println!("cargo:rerun-if-changed=app.manifest");
+-    // иконка + версия + манифест (Common Controls v6) одним ресурсом
+-    embed_resource::compile("app.rc", embed_resource::NONE).manifest_required().unwrap();
++    let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
++    println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
++    println!("cargo:rustc-link-arg=/MANIFESTINPUT:{dir}/app.manifest");
+ }
+diff --git a/plugins/rtaskmgr-win32/src/app/actions.rs b/plugins/rtaskmgr-win32/src/app/actions.rs
+index 9ca7bf4..33c817e 100644
+--- a/plugins/rtaskmgr-win32/src/app/actions.rs
++++ b/plugins/rtaskmgr-win32/src/app/actions.rs
+@@ -9,7 +9,7 @@ impl App {
+             Act::Exit => return self.quit(),
+             Act::RelaunchAdmin => {
+                 self.save_settings(); // the new instance reads them at start: same page, same columns
+-                if sys::relaunch_as_admin("") {
++                if sys::relaunch_as_admin("--tasks") {
+                     return self.quit();
+                 }
+                 return self.toast(t!("Запуск от имени администратора отменён", "Running as administrator was cancelled", ar: "أُلغي التشغيل كمسؤول", ja: "管理者としての実行がキャンセルされました", pt: "A execução como administrador foi cancelada", zh: "已取消以管理员身份运行", es: "Se canceló la ejecución como administrador", de: "Das Ausführen als Administrator wurde abgebrochen", fr: "Le lancement en tant qu’administrateur a été annulé", tr: "Yönetici olarak çalıştırma iptal edildi", tw: "已取消以系統管理員身分執行", uk: "Запуск від імені адміністратора скасовано"));
+diff --git a/plugins/rtaskmgr-win32/src/main.rs b/plugins/rtaskmgr-win32/src/main.rs
+index 5039b93..feacfa4 100644
+--- a/plugins/rtaskmgr-win32/src/main.rs
++++ b/plugins/rtaskmgr-win32/src/main.rs
+@@ -1,4 +1,4 @@
+-#![windows_subsystem = "windows"]
++
+ #[macro_use]
+ extern crate winrust_common;
+ mod app;
+@@ -93,7 +93,7 @@ fn bring_running_forward(hidden: bool) -> bool {
+     }
+ }
+ 
+-fn main() {
++pub fn run() {
+     if let Some(i) = winrust_common::launch::args().position(|a| a == "--net-selftest") {
+         if let Some(out) = winrust_common::launch::args().nth(i + 1) {
+             return net_selftest(&out);
+@@ -116,7 +116,7 @@ fn main() {
+     // Без прав администратора диспетчер не закроет защищённые процессы (Malwarebytes и т.п.): перезапускаемся через
+     // задачу планировщика — с правами и без UAC. "--tray" передаём файлом: у задачи нет аргументов.
+     let tray_flag = store::dir().join("tray.flag");
+-    if !sys::is_admin() {
++    if !sys::is_admin() && !args.iter().any(|a| a == "--tasks") {
+         if args.iter().any(|a| a == "--tray") {
+             let _ = std::fs::create_dir_all(store::dir());
+             let _ = std::fs::write(&tray_flag, "");
+diff --git a/plugins/rtaskmgr-win32/src/startup/mod.rs b/plugins/rtaskmgr-win32/src/startup/mod.rs
+index 100ffa3..47da233 100644
+--- a/plugins/rtaskmgr-win32/src/startup/mod.rs
++++ b/plugins/rtaskmgr-win32/src/startup/mod.rs
+@@ -170,7 +170,7 @@ pub fn self_autostart() -> bool {
+ pub fn set_self_autostart(on: bool, exe: &str) -> bool {
+     let Some(k) = open(HKEY_CURRENT_USER, startup::RUN_KEY, KEY_SET_VALUE) else { return false };
+     let rc = if on {
+-        let v: Vec<u16> = format!("\"{exe}\" --tray").encode_utf16().chain(Some(0)).collect();
++        let v: Vec<u16> = format!("\"{exe}\" --tasks --tray").encode_utf16().chain(Some(0)).collect();
+         unsafe { RegSetValueExW(k, w(SELF_NAME).as_ptr(), 0, REG_SZ, v.as_ptr() as *const u8, (v.len() * 2) as u32) }
+     } else {
+         unsafe { RegDeleteValueW(k, w(SELF_NAME).as_ptr()) }
+diff --git a/plugins/rust-explorer/Cargo.toml b/plugins/rust-explorer/Cargo.toml
+index 6094436..78b8423 100644
+--- a/plugins/rust-explorer/Cargo.toml
++++ b/plugins/rust-explorer/Cargo.toml
+@@ -1,9 +1,15 @@
+ [package]
++autobins = false
++build = false
+ name = "rust-explorer"
+ version = "0.1.0"
+ edition = "2024"
+ license = "MIT OR Apache-2.0"
+ 
++[lib]
++path = "src/main.rs"
++doctest = false
++
+ [dependencies]
+ winrust-picker = { path = "picker" }
+ winrust-common = { path = "../../common", features = ["dwrite"] }
+@@ -12,9 +18,6 @@ windows-core = "0.62"
+ windows-sys = { version = "0.61.2", features = ["Win32_System_Memory", "Win32_UI_Accessibility", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_RestartManager", "Win32_System_Time", "Win32_System_SystemInformation", "Win32_Graphics_Dwm", "Win32_NetworkManagement_WNet", "Win32_Graphics_GdiPlus", "Win32_System_DataExchange", "Win32_System_Environment", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading", "Win32_Globalization", "Win32_NetworkManagement_NetManagement"] }
+ sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["util", "ppmd", "bzip2", "deflate"] }
+ 
+-[build-dependencies]
+-embed-resource = "3"
+-
+ [dev-dependencies]
+ # the tests check our ZIP against this independent implementation, both ways
+ zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+diff --git a/plugins/rust-explorer/src/main.rs b/plugins/rust-explorer/src/main.rs
+index 471b09e..789af20 100644
+--- a/plugins/rust-explorer/src/main.rs
++++ b/plugins/rust-explorer/src/main.rs
+@@ -20,7 +20,7 @@
+ //   that rs-shell converts into %LOCALAPPDATA%\rs-shell\wallpaper.bmp, "fill" style, scaled once at start.
+ //   shortcuts: wallpaper is loaded once (changing it needs a restart), icon labels are always white, no background menu /
+ //   drag-to-position / auto-arrange, items from the public desktop can't be renamed.
+-#![windows_subsystem = "windows"]
++
+ use std::{cell::RefCell, env, fs, os::windows::fs::MetadataExt, path::{Path, PathBuf}, ptr, sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed}};
+ use winrust_common::{t, tf, THIS_PC, is_this_pc_address};
+ use windows_sys::Win32::{Foundation::*, Graphics::Gdi::{ClientToScreen, GetStockObject, InvalidateRect, ScreenToClient}, System::LibraryLoader::GetModuleHandleW, UI::{Controls::*, HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::{GetCapture, GetFocus, GetKeyState, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus}, Shell::*, WindowsAndMessaging::*}};
+@@ -102,7 +102,7 @@ mod sh;
+ /// icon moves it into the folder, and a host window for Wallpaper Engine (it draws behind the icons).
+ mod desk;
+ 
+-fn main() {
++pub fn run() {
+     runtime_guard::install();
+     if winrust_common::launch::args().nth(1).as_deref() == Some("--settings") {
+         return winrust_common::settings::open_and_wait(&winrust_common::launch::args().nth(2).unwrap_or_default());
+diff --git a/plugins/rust-explorer/src/navigate/typed.rs b/plugins/rust-explorer/src/navigate/typed.rs
+index 67fbf37..b3cb545 100644
+--- a/plugins/rust-explorer/src/navigate/typed.rs
++++ b/plugins/rust-explorer/src/navigate/typed.rs
+@@ -4,6 +4,9 @@ use super::*;
+ 
+ /// The path `raw` stands for while `dir` is on screen. What is no path (a command, a web address) comes back as it is.
+ pub(crate) fn typed_path(raw: &str, dir: &Path) -> PathBuf {
++    if raw.eq_ignore_ascii_case("shell:Windows") {
++        if let Some(root) = env::var_os("windir").map(PathBuf::from).filter(|p| p.is_absolute() && p.is_dir()) { return root; }
++    }
+     if raw.get(..6).is_some_and(|s| s.eq_ignore_ascii_case("shell:")) || raw.starts_with("::{") {
+         return shell_folder(raw).unwrap_or_else(|| raw.into());
+     }
+diff --git a/plugins/rust-explorer/src/startup.rs b/plugins/rust-explorer/src/startup.rs
+index 951de88..4db0204 100644
+--- a/plugins/rust-explorer/src/startup.rs
++++ b/plugins/rust-explorer/src/startup.rs
+@@ -23,7 +23,7 @@ pub(super) fn start_target() -> (PathBuf, Option<String>) {
+     parse_start_target(start_args())
+ }
+ 
+-fn start_args() -> impl Iterator<Item = String> { winrust_common::launch::args().skip(1).filter(|a| a != FORWARDED) }
++fn start_args() -> impl Iterator<Item = String> { winrust_common::launch::args().skip(1).filter(|a| a != FORWARDED && a != "--files") }
+ 
+ /// The path on the command line as it stands: whether it is a file or a folder is not asked, a disk may take long to tell.
+ pub(super) fn start_path() -> PathBuf { parse_start_path(start_args()).0 }
+diff --git a/plugins/rust-explorer/src/wall.rs b/plugins/rust-explorer/src/wall.rs
+index c2912fe..6a1609d 100644
+--- a/plugins/rust-explorer/src/wall.rs
++++ b/plugins/rust-explorer/src/wall.rs
+@@ -89,7 +89,7 @@ pub fn load(vx: i32, vy: i32, cw: i32, ch: i32, fit: Fit) -> isize {
+             if !ddc.is_null() { DeleteDC(ddc); }
+             ReleaseDC(std::ptr::null_mut(), screen);
+             if !src.is_null() { DeleteObject(src); }
+-            for (_, own) in own { if own != 0 { DeleteObject(own as _); } }
++            for (_, own) in screens { if own != 0 { DeleteObject(own as _); } }
+             return 0;
+         }
+         let o2 = SelectObject(ddc, dst);

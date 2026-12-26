@@ -1,0 +1,3593 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index c37836c..65e8765 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2,18 +2,153 @@
+ # It is not intended for manual editing.
+ version = 4
+ 
++[[package]]
++name = "adler2"
++version = "2.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
++
++[[package]]
++name = "bitflags"
++version = "1.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
++
++[[package]]
++name = "bitflags"
++version = "2.13.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
++
++[[package]]
++name = "block-buffer"
++version = "0.10.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71"
++dependencies = [
++ "generic-array",
++]
++
++[[package]]
++name = "bumpalo"
++version = "3.20.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
++
++[[package]]
++name = "bzip2"
++version = "0.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
++dependencies = [
++ "libbz2-rs-sys",
++]
++
++[[package]]
++name = "cfg-if"
++version = "1.0.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
++
++[[package]]
++name = "cfg_aliases"
++version = "0.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
++
++[[package]]
++name = "constant_time_eq"
++version = "0.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9eb6feb175df65d0a3ccd3e73484e940d0ac664e8034f0519fd49a93db3071d9"
++dependencies = [
++ "rustversion",
++]
++
++[[package]]
++name = "cpufeatures"
++version = "0.2.17"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280"
++dependencies = [
++ "libc",
++]
++
++[[package]]
++name = "crc32fast"
++version = "1.5.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64"
++dependencies = [
++ "cfg-if",
++]
++
++[[package]]
++name = "crypto-common"
++version = "0.1.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a"
++dependencies = [
++ "generic-array",
++ "typenum",
++]
++
++[[package]]
++name = "digest"
++version = "0.10.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
++dependencies = [
++ "block-buffer",
++ "crypto-common",
++]
++
+ [[package]]
+ name = "equivalent"
+ version = "1.0.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+ 
++[[package]]
++name = "flate2"
++version = "1.1.11"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
++dependencies = [
++ "crc32fast",
++ "miniz_oxide",
++ "zlib-rs",
++]
++
+ [[package]]
+ name = "foldhash"
+ version = "0.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+ 
++[[package]]
++name = "generic-array"
++version = "0.14.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
++dependencies = [
++ "typenum",
++ "version_check",
++]
++
++[[package]]
++name = "getrandom"
++version = "0.4.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
++dependencies = [
++ "cfg-if",
++ "js-sys",
++ "libc",
++ "r-efi",
++ "wasm-bindgen",
++]
++
+ [[package]]
+ name = "hashbrown"
+ version = "0.17.2"
+@@ -36,12 +171,133 @@ version = "1.0.19"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+ 
++[[package]]
++name = "js-sys"
++version = "0.3.95"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2964e92d1d9dc3364cae4d718d93f227e3abb088e747d92e0395bfdedf1c12ca"
++dependencies = [
++ "once_cell",
++ "wasm-bindgen",
++]
++
++[[package]]
++name = "lazy_static"
++version = "1.5.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
++
++[[package]]
++name = "libbz2-rs-sys"
++version = "0.2.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a5314d1d545fce0307c770d791adf20d997e0b63b64e1ffeed8a920e290eabe4"
++
++[[package]]
++name = "libc"
++version = "0.2.191"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
++
++[[package]]
++name = "log"
++version = "0.4.35"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
++
++[[package]]
++name = "lzma-rust2"
++version = "0.25.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
++
+ [[package]]
+ name = "memchr"
+ version = "2.8.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
+ 
++[[package]]
++name = "miniz_oxide"
++version = "0.9.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
++dependencies = [
++ "adler2",
++ "simd-adler32",
++]
++
++[[package]]
++name = "muldiv"
++version = "0.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0419348c027fa7be448d2ae7ea0e4e04c2334c31dc4e74ab29f00a2a7ca69204"
++
++[[package]]
++name = "native-windows-gui"
++version = "1.0.13"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4f7003a669f68deb6b7c57d74fff4f8e533c44a3f0b297492440ef4ff5a28454"
++dependencies = [
++ "bitflags 1.3.2",
++ "lazy_static",
++ "muldiv",
++ "winapi",
++ "winapi-build",
++]
++
++[[package]]
++name = "nix"
++version = "0.32.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
++dependencies = [
++ "bitflags 2.13.2",
++ "cfg-if",
++ "cfg_aliases",
++ "libc",
++]
++
++[[package]]
++name = "ntapi"
++version = "0.4.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
++dependencies = [
++ "winapi",
++]
++
++[[package]]
++name = "objc2-core-foundation"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
++dependencies = [
++ "bitflags 2.13.2",
++]
++
++[[package]]
++name = "objc2-io-kit"
++version = "0.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
++dependencies = [
++ "libc",
++ "objc2-core-foundation",
++]
++
++[[package]]
++name = "once_cell"
++version = "1.21.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
++
++[[package]]
++name = "ppmd-rust"
++version = "1.5.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cd4acc8d264ea385db64ccfdcdfd5909ee9eda0975666723d59f3bfec80b3611"
++
+ [[package]]
+ name = "proc-macro2"
+ version = "1.0.107"
+@@ -51,6 +307,15 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
++[[package]]
++name = "quick-xml"
++version = "0.41.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
++dependencies = [
++ "memchr",
++]
++
+ [[package]]
+ name = "quote"
+ version = "1.0.47"
+@@ -60,6 +325,42 @@ dependencies = [
+  "proc-macro2",
+ ]
+ 
++[[package]]
++name = "r-efi"
++version = "6.0.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
++
++[[package]]
++name = "rtaskmgr-win32"
++version = "0.1.0"
++dependencies = [
++ "native-windows-gui",
++ "sysinfo",
++ "winapi",
++ "windows-sys",
++ "winrust-common",
++ "winrust-picker",
++]
++
++[[package]]
++name = "rust-explorer"
++version = "0.1.0"
++dependencies = [
++ "sevenz-rust2",
++ "windows",
++ "windows-core",
++ "windows-sys",
++ "winrust-common",
++ "winrust-picker",
++]
++
++[[package]]
++name = "rustversion"
++version = "1.0.23"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
++
+ [[package]]
+ name = "serde"
+ version = "1.0.230"
+@@ -114,6 +415,38 @@ dependencies = [
+  "serde_core",
+ ]
+ 
++[[package]]
++name = "sevenz-rust2"
++version = "0.25.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e5e465701779cbc6d0d10cf907f175035cfdd50b8d3cb628d7f1f435ef02972f"
++dependencies = [
++ "bzip2",
++ "crc32fast",
++ "flate2",
++ "js-sys",
++ "lzma-rust2",
++ "ppmd-rust",
++ "wasm-bindgen",
++]
++
++[[package]]
++name = "sha2"
++version = "0.10.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
++dependencies = [
++ "cfg-if",
++ "cpufeatures",
++ "digest",
++]
++
++[[package]]
++name = "simd-adler32"
++version = "0.3.10"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
++
+ [[package]]
+ name = "smooth-compose"
+ version = "0.5.0"
+@@ -158,8 +491,10 @@ dependencies = [
+ 
+ [[package]]
+ name = "smooth-shell"
+-version = "0.5.0"
++version = "0.3.3"
+ dependencies = [
++ "rtaskmgr-win32",
++ "rust-explorer",
+  "serde_json",
+  "smooth-compose",
+  "smooth-core",
+@@ -169,6 +504,7 @@ dependencies = [
+  "windows-core",
+  "windows-numerics",
+  "winresource",
++ "winrust-common",
+ ]
+ 
+ [[package]]
+@@ -193,6 +529,20 @@ dependencies = [
+  "unicode-ident",
+ ]
+ 
++[[package]]
++name = "sysinfo"
++version = "0.40.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a86bac2f7d06e6384984118ad727f5694110f0ec44d924d05c8fdec3d030bee6"
++dependencies = [
++ "libc",
++ "memchr",
++ "ntapi",
++ "objc2-core-foundation",
++ "objc2-io-kit",
++ "windows",
++]
++
+ [[package]]
+ name = "toml"
+ version = "0.9.12+spec-1.1.0"
+@@ -256,6 +606,18 @@ version = "1.2.0+spec-1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+ 
++[[package]]
++name = "typed-path"
++version = "0.13.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
++
++[[package]]
++name = "typenum"
++version = "1.20.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
++
+ [[package]]
+ name = "unicode-ident"
+ version = "1.0.27"
+@@ -268,6 +630,79 @@ version = "0.9.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+ 
++[[package]]
++name = "wasm-bindgen"
++version = "0.2.118"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0bf938a0bacb0469e83c1e148908bd7d5a6010354cf4fb73279b7447422e3a89"
++dependencies = [
++ "cfg-if",
++ "once_cell",
++ "rustversion",
++ "wasm-bindgen-macro",
++ "wasm-bindgen-shared",
++]
++
++[[package]]
++name = "wasm-bindgen-macro"
++version = "0.2.118"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "eeff24f84126c0ec2db7a449f0c2ec963c6a49efe0698c4242929da037ca28ed"
++dependencies = [
++ "quote",
++ "wasm-bindgen-macro-support",
++]
++
++[[package]]
++name = "wasm-bindgen-macro-support"
++version = "0.2.118"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9d08065faf983b2b80a79fd87d8254c409281cf7de75fc4b773019824196c904"
++dependencies = [
++ "bumpalo",
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++ "wasm-bindgen-shared",
++]
++
++[[package]]
++name = "wasm-bindgen-shared"
++version = "0.2.118"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5fd04d9e306f1907bd13c6361b5c6bfc7b3b3c095ed3f8a9246390f8dbdee129"
++dependencies = [
++ "unicode-ident",
++]
++
++[[package]]
++name = "winapi"
++version = "0.3.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419"
++dependencies = [
++ "winapi-i686-pc-windows-gnu",
++ "winapi-x86_64-pc-windows-gnu",
++]
++
++[[package]]
++name = "winapi-build"
++version = "0.1.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2d315eee3b34aca4797b2da6b13ed88266e6d612562a0c46390af8299fc699bc"
++
++[[package]]
++name = "winapi-i686-pc-windows-gnu"
++version = "0.4.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6"
++
++[[package]]
++name = "winapi-x86_64-pc-windows-gnu"
++version = "0.4.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
++
+ [[package]]
+ name = "windows"
+ version = "0.62.2"
+@@ -369,6 +804,15 @@ dependencies = [
+  "windows-link",
+ ]
+ 
++[[package]]
++name = "windows-sys"
++version = "0.61.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
++dependencies = [
++ "windows-link",
++]
++
+ [[package]]
+ name = "windows-threading"
+ version = "0.2.1"
+@@ -400,8 +844,87 @@ dependencies = [
+  "version_check",
+ ]
+ 
++[[package]]
++name = "winrust-common"
++version = "0.1.0"
++dependencies = [
++ "miniz_oxide",
++ "quick-xml",
++ "sha2",
++ "windows",
++ "windows-core",
++ "windows-sys",
++ "zip",
++]
++
++[[package]]
++name = "winrust-picker"
++version = "0.1.0"
++dependencies = [
++ "windows-sys",
++ "winrust-common",
++]
++
++[[package]]
++name = "zeroize"
++version = "1.9.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
++dependencies = [
++ "zeroize_derive",
++]
++
++[[package]]
++name = "zeroize_derive"
++version = "1.5.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 2.0.119",
++]
++
++[[package]]
++name = "zip"
++version = "9.8.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a9534624d547e3f516ecde0ed9a70d37788f01d340efcfdd03bf3ea8e163c1d0"
++dependencies = [
++ "constant_time_eq",
++ "crc32fast",
++ "flate2",
++ "getrandom",
++ "indexmap",
++ "libc",
++ "memchr",
++ "nix",
++ "typed-path",
++ "windows-sys",
++ "zeroize",
++ "zopfli",
++]
++
++[[package]]
++name = "zlib-rs"
++version = "0.6.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
++
+ [[package]]
+ name = "zmij"
+ version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
++
++[[package]]
++name = "zopfli"
++version = "0.8.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
++dependencies = [
++ "bumpalo",
++ "crc32fast",
++ "log",
++ "simd-adler32",
++]
+diff --git a/crates/core/src/config.rs b/crates/core/src/config.rs
+index 11a894c..f516770 100644
+--- a/crates/core/src/config.rs
++++ b/crates/core/src/config.rs
+@@ -55,7 +55,7 @@ choice!(MotionStyle { Springy, Calm });
+ choice!(MotionSpeed { Normal, Relaxed, Snappy });
+ choice!(Clock { Auto, H24, H12 });
+ choice!(Units { Celsius, Fahrenheit });
+-choice!(Lang { Auto, En, Pl });
++choice!(Lang { Auto, Ru, En, Pl });
+ choice!(Size { Normal, Small, Large, Larger });
+ choice!(Engine { Google, DuckDuckGo, Bing, Brave });
+ 
+@@ -93,6 +93,7 @@ impl Engine {
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+ #[serde(rename_all = "kebab-case")]
+ pub enum Island {
++    RustShell,
+     Status,
+     Pill,
+     Apps,
+@@ -105,14 +106,15 @@ pub enum Island {
+     ScreenTime,
+     Wallpaper,
+     Tray,
++    Desktop,
+ }
+ 
+ impl Island {
+     pub const ALL: &'static [Island] =
+-        &[Island::Status, Island::Pill, Island::Apps, Island::Memory, Island::Cpu, Island::Disk, Island::Network, Island::Ai, Island::Github, Island::ScreenTime, Island::Wallpaper, Island::Tray];
++        &[Island::RustShell, Island::Status, Island::Pill, Island::Apps, Island::Desktop, Island::Memory, Island::Cpu, Island::Disk, Island::Network, Island::Ai, Island::Github, Island::ScreenTime, Island::Wallpaper, Island::Tray];
+     /// The pill and the apps are the bar itself; the rest can be switched off.
+     pub fn fixed(self) -> bool {
+-        matches!(self, Island::Pill | Island::Apps | Island::Status)
++        matches!(self, Island::RustShell | Island::Pill | Island::Apps | Island::Status)
+     }
+ }
+ 
+@@ -134,12 +136,17 @@ pub struct Config {
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+ #[serde(default)]
+ pub struct General {
++    pub auto_sleep: bool,
++    pub greeting: bool,
++    pub sleep_seconds: u64,
+     pub language: Lang,
+     pub name: String,
+     pub size: Size,
+     pub replace_taskbar: bool,
+     pub win_key: bool,
+     pub alt_tab: bool,
++    pub win_e: bool,
++    pub task_manager_key: bool,
+     pub media_keys: bool,
+     /// Win+V opens our list of copied things.
+     pub clips_key: bool,
+@@ -171,6 +178,7 @@ pub struct Look {
+ pub struct Bar {
+     pub edge: Edge,
+     pub order: Vec<Island>,
++    pub show_desktop: bool,
+     pub all_screens: bool,
+     /// Only with a bar on every screen.
+     pub apps_on: AppsOn,
+@@ -289,18 +297,23 @@ pub struct Ai {
+ impl Default for General {
+     fn default() -> Self {
+         Self {
++            auto_sleep: true,
++            greeting: false,
++            sleep_seconds: 30,
+             language: Lang::Auto,
+             name: String::new(),
+             size: Size::Normal,
+             replace_taskbar: true,
+             win_key: true,
+             alt_tab: true,
+-            media_keys: true,
+-            clips_key: true,
++            win_e: true,
++            task_manager_key: true,
++            media_keys: false,
++            clips_key: false,
+             clock: Clock::Auto,
+             week_starts_monday: true,
+-            welcomed: false,
+-            updates: true,
++            welcomed: true,
++            updates: false,
+         }
+     }
+ }
+@@ -324,7 +337,8 @@ impl Default for Bar {
+         use Island::*;
+         Self {
+             edge: Edge::Bottom,
+-            order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
++            order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, Desktop],
++            show_desktop: true,
+             all_screens: true,
+             apps_on: AppsOn::Everywhere,
+             floating_panels: false,
+@@ -360,7 +374,7 @@ impl Default for SearchCfg {
+ }
+ impl Default for Alerts {
+     fn default() -> Self {
+-        Self { do_not_disturb: false, in_pill: true, codes: true, seconds: 6, agents: Agents::Off, shots: true, muted: vec![] }
++        Self { do_not_disturb: false, in_pill: true, codes: false, seconds: 6, agents: Agents::Off, shots: false, muted: vec![] }
+     }
+ }
+ impl Default for Games {
+@@ -370,13 +384,13 @@ impl Default for Games {
+ }
+ impl Default for Feeds {
+     fn default() -> Self {
+-        Self { github: String::new(), calendars: vec![], clipboard: true }
++        Self { github: String::new(), calendars: vec![], clipboard: false }
+     }
+ }
+ 
+ impl Default for Ai {
+     fn default() -> Self {
+-        Self { t3: true, codex: true, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, warn: true, accounts: BTreeMap::new() }
++        Self { t3: false, codex: false, sources: vec![], number: Number::Fullest, count: Count::Left, detail: Detail::Rings, warn: true, accounts: BTreeMap::new() }
+     }
+ }
+ impl Ai {
+@@ -425,12 +439,17 @@ impl Config {
+     }
+     pub fn repair(&mut self) {
+         let mut seen = std::collections::HashSet::new();
+-        self.bar.order.retain(|i| seen.insert(*i));
+-        for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
++        let desktop = self.bar.show_desktop;
++        self.bar.order.retain(|i| (*i != Island::Desktop || desktop) && seen.insert(*i));
++        if !matches!(self.general.sleep_seconds, 10 | 30 | 120) { self.general.sleep_seconds = 30; }
++        for (must, at) in [(Island::RustShell, usize::MAX), (Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
+             if !self.bar.order.contains(&must) {
+                 self.bar.order.insert(at.min(self.bar.order.len()), must);
+             }
+         }
++        if desktop && !seen.contains(&Island::Desktop) {
++            self.bar.order.push(Island::Desktop);
++        }
+         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
+         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
+         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
+@@ -466,6 +485,41 @@ mod tests {
+         assert!(!saved.bar.magnify);
+     }
+ 
++    #[test]
++    fn desktop_island_migrates_once_and_remembers_position_and_visibility() {
++        let mut c = Config::parse("[bar]\norder = ['status', 'apps']");
++        assert_eq!(c.bar.order.last(), Some(&Island::Desktop));
++        c.bar.order.rotate_right(1);
++        assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).bar.order, c.bar.order);
++        c.bar.show_desktop = false;
++        c.repair();
++        assert!(!Config::parse(&toml::to_string(&c).unwrap()).bar.order.contains(&Island::Desktop));
++    }
++    #[test]
++    fn tool_shortcuts_upgrade_and_save_independently() {
++        let mut c = Config::parse("[general]\nwin_key = false\nalt_tab = false");
++        assert!(c.general.win_e && c.general.task_manager_key);
++        for enabled in [false, true] {
++            c.general.win_e = enabled;
++            c.general.task_manager_key = !enabled;
++            let g = Config::parse(&toml::to_string_pretty(&c).unwrap()).general;
++            assert_eq!((g.win_e, g.task_manager_key), (enabled, !enabled));
++            assert!(!g.win_key && !g.alt_tab);
++        }
++    }
++
++    #[test]
++    fn preview_defaults_and_persistence() {
++        let c = Config::parse("[general]\nsleep_seconds = 0");
++        assert!(c.general.auto_sleep && !c.general.updates && !c.feeds.clipboard);
++        assert_eq!(c.general.sleep_seconds, 30);
++        let c = Config::parse("[general]\nauto_sleep = false\nsleep_seconds = 120");
++        let read = Config::parse(&toml::to_string_pretty(&c).unwrap());
++        assert!(!read.general.auto_sleep);
++        assert!(!read.general.greeting);
++        assert!(Config::parse("[general]\ngreeting = true").general.greeting);
++        assert_eq!(read.general.sleep_seconds, 120);
++    }
+     #[test]
+     fn round_trip() {
+         let mut c = Config::default();
+diff --git a/crates/core/src/date.rs b/crates/core/src/date.rs
+index f05952b..a677def 100644
+--- a/crates/core/src/date.rs
++++ b/crates/core/src/date.rs
+@@ -105,6 +105,13 @@ pub fn countdown(secs: i64) -> String {
+ 
+ /// `4h 13m`, `8m`, `20s`.
+ pub fn span(secs: i64) -> String {
++    if crate::i18n::russian() {
++        let m = (secs.max(0) + 30) / 60;
++        return if (1..60).contains(&secs) { format!("{secs} с") }
++        else if m >= 1440 { format!("{} д {} ч", m / 1440, m / 60 % 24) }
++        else if m >= 60 { format!("{} ч {} мин", m / 60, m % 60) }
++        else { format!("{m} мин") };
++    }
+     if (1..60).contains(&secs) {
+         return format!("{secs}s");
+     }
+@@ -121,6 +128,7 @@ pub fn span(secs: i64) -> String {
+ /// The same without rounding, for what somebody has asked for: `1m 30s`.
+ pub fn exact(secs: i64) -> String {
+     match secs {
++        61..3600 if secs % 60 != 0 && crate::i18n::russian() => format!("{} мин {} с", secs / 60, secs % 60),
+         61..3600 if secs % 60 != 0 => format!("{}m {}s", secs / 60, secs % 60),
+         _ => span(secs),
+     }
+diff --git a/crates/core/src/i18n.rs b/crates/core/src/i18n.rs
+index f86edcd..b229220 100644
+--- a/crates/core/src/i18n.rs
++++ b/crates/core/src/i18n.rs
+@@ -1,15 +1,18 @@
+ //! English is the source language; the key is the English text itself.
+ use std::collections::HashMap;
+-use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::atomic::{AtomicU8, Ordering};
+ use std::sync::OnceLock;
+ 
+-static POLISH: AtomicBool = AtomicBool::new(false);
++use crate::config::Lang;
++static LANGUAGE: AtomicU8 = AtomicU8::new(Lang::En as u8);
+ 
+-pub fn set_polish(on: bool) {
+-    POLISH.store(on, Ordering::Relaxed);
+-}
+-pub fn polish() -> bool {
+-    POLISH.load(Ordering::Relaxed)
++pub fn set_language(lang: Lang) { LANGUAGE.store(lang as u8, Ordering::Relaxed); }
++pub fn polish() -> bool { LANGUAGE.load(Ordering::Relaxed) == Lang::Pl as u8 }
++pub fn russian() -> bool { LANGUAGE.load(Ordering::Relaxed) == Lang::Ru as u8 }
++
++fn ru() -> &'static HashMap<&'static str, &'static str> {
++    static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
++    T.get_or_init(|| include_str!("ru.txt").lines().filter_map(|l| l.split_once(" = ")).collect())
+ }
+ 
+ fn table() -> &'static HashMap<&'static str, &'static str> {
+@@ -18,19 +21,40 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
+ }
+ 
+ pub fn tr(en: &'static str) -> &'static str {
+-    if polish() {
++    if russian() {
++        ru().get(en).copied().unwrap_or(en)
++    } else if polish() {
+         table().get(en).copied().unwrap_or(en)
+     } else {
+         en
+     }
+ }
+ pub fn known(en: &str) -> bool {
+-    table().contains_key(en)
++    table().contains_key(en) && ru().contains_key(en)
+ }
+ 
+ /// `n` of something, with Polish plural forms: `plural(5, "app", "apps", ["aplikacja", "aplikacje", "aplikacji"])`.
+ pub fn plural(n: u64, one: &str, many: &str, pl: [&str; 3]) -> String {
+-    let word = if polish() {
++    let word = if russian() {
++        let words = match one {
++            "window" => ["окно","окна","окон"],
++            "agent waits for you" => ["агент ждёт ответа","агента ждут ответа","агентов ждут ответа"],
++            "agent at work" => ["агент работает","агента работают","агентов работают"],
++            "item" => ["элемент","элемента","элементов"],
++            "character" => ["символ","символа","символов"],
++            "day" => ["день","дня","дней"],
++            "account with limits" => ["аккаунт с лимитами","аккаунта с лимитами","аккаунтов с лимитами"],
++            "reset left to use" => ["сброс доступен","сброса доступны","сбросов доступны"],
++            "file" => ["файл","файла","файлов"],
++            _ => [one,many,many],
++        };
++        words[match (n % 100, n % 10) {
++            (11..=14, _) => 2,
++            (_, 1) => 0,
++            (_, 2..=4) => 1,
++            _ => 2,
++        }]
++    } else if polish() {
+         match (n, n % 10, n % 100) {
+             (1, ..) => pl[0],
+             (_, 2..=4, t) if !(12..=14).contains(&t) => pl[1],
+@@ -51,9 +75,16 @@ const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
+ const DAYS_PL: [&str; 7] = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+ const SHORT_PL: [&str; 7] = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+ 
++const MONTHS_RU: [&str; 12] = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
++const MONTHS_RU_NOM: [&str; 12] = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
++const DAYS_RU: [&str; 7] = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
++const SHORT_RU: [&str; 7] = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
++
+ pub fn weekday(w: usize) -> &'static str {
+     if polish() {
+         DAYS_PL[w % 7]
++    } else if russian() {
++        DAYS_RU[w % 7]
+     } else {
+         DAYS[w % 7]
+     }
+@@ -61,6 +92,8 @@ pub fn weekday(w: usize) -> &'static str {
+ pub fn weekday_short(w: usize) -> &'static str {
+     if polish() {
+         SHORT_PL[w % 7]
++    } else if russian() {
++        SHORT_RU[w % 7]
+     } else {
+         &DAYS[w % 7][..3]
+     }
+@@ -69,6 +102,8 @@ pub fn month(m: u8) -> &'static str {
+     let i = (m.max(1) as usize - 1) % 12;
+     if polish() {
+         MONTHS_PL_NOM[i]
++    } else if russian() {
++        MONTHS_RU_NOM[i]
+     } else {
+         MONTHS[i]
+     }
+@@ -83,6 +118,8 @@ pub fn long_date(d: crate::date::Date) -> String {
+     let i = (d.m.max(1) as usize - 1) % 12;
+     if polish() {
+         format!("{}, {} {}", weekday(d.weekday()), d.d, MONTHS_PL[i])
++    } else if russian() {
++        format!("{}, {} {}", weekday(d.weekday()), d.d, MONTHS_RU[i])
+     } else {
+         format!("{}, {} {}", weekday(d.weekday()), MONTHS[i], d.d)
+     }
+@@ -96,11 +133,15 @@ mod tests {
+         let p = ["plik", "pliki", "plików"];
+         let f = |n| plural(n, "file", "files", p);
+         assert_eq!((f(1), f(2)), ("1 file".into(), "2 files".into()));
+-        set_polish(true);
++        set_language(Lang::Pl);
+         assert_eq!((0..7).map(|d| capital(weekday(d))).collect::<String>(), "PoniedziałekWtorekŚrodaCzwartekPiątekSobotaNiedziela");
+         assert_eq!([f(1), f(3), f(5), f(12), f(22)], ["1 plik", "3 pliki", "5 plików", "12 plików", "22 pliki"].map(String::from));
+         assert_eq!(long_date(crate::date::Date::new(2026, 12, 24)), "czwartek, 24 grudnia");
+-        set_polish(false);
++        set_language(Lang::Ru);
++        assert_eq!([f(1), f(2), f(11), f(21), f(22)], ["1 файл","2 файла","11 файлов","21 файл","22 файла"].map(String::from));
++        assert_eq!(long_date(crate::date::Date::new(2026, 12, 24)), "четверг, 24 декабря");
++        assert_eq!(tr("Islands"), "Островки");
++        set_language(Lang::En);
+         assert_eq!(long_date(crate::date::Date::new(2026, 12, 24)), "Thursday, December 24");
+     }
+ }
+diff --git a/crates/core/src/pl.txt b/crates/core/src/pl.txt
+index 6d442d7..06b7867 100644
+--- a/crates/core/src/pl.txt
++++ b/crates/core/src/pl.txt
+@@ -501,3 +501,6 @@ You decide that in the settings, under Privacy = Włączysz to w ustawieniach, w
+ Needs “Remember what I copy”, under Privacy = Wymaga „Zapamiętuj, co kopiuję” w Prywatności
+ Screenshots = Zrzuty ekranu
+ They wait in the pill for a moment, to be dragged where you need them = Czekają chwilę w pigułce, by przeciągnąć je, gdzie trzeba
++Show desktop = Pokaż pulpit
++Show desktop · Win+D = Pulpit · Win+D
++Show desktop or restore windows · Win+D = Pokaż pulpit lub przywróć okna · Win+D
+diff --git a/crates/core/src/quickadd.rs b/crates/core/src/quickadd.rs
+index a1f0b95..d89be98 100644
+--- a/crates/core/src/quickadd.rs
++++ b/crates/core/src/quickadd.rs
+@@ -10,13 +10,13 @@ pub struct Entry {
+ }
+ 
+ const DAYS: [&[&str]; 7] = [
+-    &["monday", "mon", "poniedziałek", "poniedzialek", "pon"],
+-    &["tuesday", "tue", "wtorek", "wt"],
+-    &["wednesday", "wed", "środa", "środę", "sroda", "srode", "śr"],
+-    &["thursday", "thu", "czwartek", "czw"],
+-    &["friday", "fri", "piątek", "piatek", "pt"],
+-    &["saturday", "sat", "sobota", "sobotę", "sobote", "sob"],
+-    &["sunday", "sun", "niedziela", "niedzielę", "niedziele", "nd"],
++    &["понедельник", "пн", "monday", "mon", "poniedziałek", "poniedzialek", "pon"],
++    &["вторник", "вт", "tuesday", "tue", "wtorek", "wt"],
++    &["среда", "среду", "ср", "wednesday", "wed", "środa", "środę", "sroda", "srode", "śr"],
++    &["четверг", "чт", "thursday", "thu", "czwartek", "czw"],
++    &["пятница", "пятницу", "пт", "friday", "fri", "piątek", "piatek", "pt"],
++    &["суббота", "субботу", "сб", "saturday", "sat", "sobota", "sobotę", "sobote", "sob"],
++    &["воскресенье", "вс", "sunday", "sun", "niedziela", "niedzielę", "niedziele", "nd"],
+ ];
+ 
+ fn time(tok: &str) -> Option<i64> {
+@@ -70,9 +70,9 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
+         }
+         if day == today {
+             let hit = match low.as_str() {
+-                "today" | "dzisiaj" | "dziś" | "dzis" => Some(today),
+-                "tomorrow" | "jutro" => Some(today.add(1)),
+-                "pojutrze" => Some(today.add(2)),
++                "сегодня" | "today" | "dzisiaj" | "dziś" | "dzis" => Some(today),
++                "завтра" | "tomorrow" | "jutro" => Some(today.add(1)),
++                "послезавтра" | "pojutrze" => Some(today.add(2)),
+                 _ => DAYS.iter().position(|n| n.contains(&low.as_str())).map(|wd| {
+                     let ahead = (wd as i64 - today.weekday() as i64).rem_euclid(7);
+                     today.add(if ahead == 0 { 7 } else { ahead })
+@@ -91,7 +91,7 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
+ }
+ 
+ fn drop_joiner(words: &mut Vec<&str>) {
+-    if words.last().is_some_and(|w| ["at", "on", "o", "w", "we", "na", "@"].contains(&w.to_lowercase().as_str())) {
++    if words.last().is_some_and(|w| ["at", "on", "o", "w", "we", "na", "в", "на", "@"].contains(&w.to_lowercase().as_str())) {
+         words.pop();
+     }
+ }
+@@ -113,9 +113,9 @@ pub fn duration(text: &str) -> Option<i64> {
+             return Some(());
+         }
+         let k = match unit.as_str() {
+-            "h" | "hr" | "hour" | "hours" | "godz" | "g" => 3600,
+-            "m" | "min" | "mins" | "minutes" | "minut" => 60,
+-            "s" | "sec" | "secs" | "sek" => 1,
++            "ч" | "час" | "часа" | "часов" | "h" | "hr" | "hour" | "hours" | "godz" | "g" => 3600,
++            "м" | "мин" | "минуту" | "минуты" | "минут" | "m" | "min" | "mins" | "minutes" | "minut" => 60,
++            "с" | "сек" | "секунду" | "секунды" | "секунд" | "s" | "sec" | "secs" | "sek" => 1,
+             _ => return None,
+         };
+         let secs = (num.replace(',', ".").parse::<f64>().ok()? * k as f64).round();
+@@ -171,6 +171,8 @@ mod tests {
+             ("90s", 90),
+             ("1:30", 90),
+             ("5 min", 300),
++            ("1 ч 30 мин", 5400),
++            ("25 секунд", 25),
+             ("0", 0),
+             ("abc", 0),
+             ("99999999999999999999h", 0),
+diff --git a/crates/core/src/ru.txt b/crates/core/src/ru.txt
+new file mode 100644
+index 0000000..80724c2
+--- /dev/null
++++ b/crates/core/src/ru.txt
+@@ -0,0 +1,506 @@
++Windows did not allow it = Windows запретила действие
++Copied = Скопировано
++That did not work = Не удалось выполнить действие
++Connected. The limits appear after its next answer. = Подключено. Лимиты появятся после следующего ответа.
++Focus is over = Сеанс концентрации завершён
++Time is up = Время вышло
++Copy = Копировать
++Home = Главная
++Weather = Погода
++Quick settings = Быстрые настройки
++Only addresses that start with https:// work = Адрес должен начинаться с https://
++Could not connect = Не удалось подключиться
++Not connected = Нет подключения
++free = свободно
++active = активно
++On the disk island = На островке «Диски»
++Free space = Свободное место
++Activity = Активность
++AI limits = Лимиты ИИ
++today = сегодня
++Start = Пуск
++More apps = Ещё приложения
++Good morning = Доброе утро
++Good afternoon = Добрый день
++Good evening = Добрый вечер
++Good night = Доброй ночи
++Paused = На паузе
++Focus = Концентрация
++Continue = Продолжить
++Resume = Возобновить
++Pause = Пауза
++Dismiss = Скрыть
++in = через
++now = сейчас
++Close = Закрыть
++Code from = Код от
++Stash = Сохранённое
++To do = Задачи
++Notifications = Уведомления
++Add a to-do = Добавить задачу
++Nothing here yet = Здесь пока пусто
++What you copy waits here for you = Здесь появятся скопированные материалы
++All done = Все задачи выполнены
++Write down what you must not forget = Запишите, о чём важно помнить
++Windows is not sharing notifications = Нет доступа к уведомлениям Windows
++Allow access in Windows settings = Разрешите доступ в параметрах Windows
++Open settings = Открыть параметры
++No notifications = Нет уведомлений
++Enjoy the quiet = Можно отдохнуть
++Another player = Другой проигрыватель
++Unknown artist = Неизвестный исполнитель
++Position = Позиция
++Previous = Назад
++Play = Воспроизвести
++Next = Далее
++End = Завершить
++Focus: alerts are quiet = Во время концентрации уведомления без звука
++Set a timer = Задать таймер
++Timer: 1h 30… = Таймер, например 1 ч 30 мин…
++Delete = Удалить
++Clear everything = Очистить всё
++Later = Позже
++Earlier = Раньше
++Today = Сегодня
++Whole month = Весь месяц
++Nothing planned = Планов нет
++All day = Весь день
++Add to today: lunch 13:00 = Сегодня, например обед 13:00
++Add to this day: lunch 13:00 = В этот день, например обед 13:00
++Smooth is still running = RustShell ещё работает
++A shell for Windows 11 = Оболочка для Windows 11
++Remove Smooth from this computer? = Удалить RustShell с компьютера?
++Delete your settings, notes and lists too? = Также удалить настройки, заметки и списки?
++Smooth has been removed. = RustShell удалён.
++This file cannot be read = Не удалось прочитать файл
++Claude Code was not found on this computer = Claude Code не найден на этом компьютере
++New window = Новое окно
++Open = Открыть
++Original icon = Исходный значок
++Change icon… = Изменить значок…
++Hide from the bar = Скрыть с панели
++Close all windows = Закрыть все окна
++All windows = Все окна
++End task = Снять задачу
++Unpin from Start = Открепить от меню «Пуск»
++What is on the bar = Элементы панели
++Task Manager = Диспетчер задач
++Restart Explorer = Перезапустить Проводник
++Quit = Выйти
++Lock = Заблокировать
++Sleep = Спящий режим
++Sign out = Выйти из системы
++Restart = Перезагрузить
++Shut down = Завершить работу
++Unpin = Открепить
++Keep = Закрепить
++Open link = Открыть ссылку
++Picture = Изображение
++Sound = Звук
++Back = Назад
++more = ещё
++Efficiency = Экономия энергии
++Balanced = Баланс
++Performance = Производительность
++Off = Выкл.
++Network = Сеть
++Not available = Недоступно
++On = Вкл.
++No output = Нет аудиовыхода
++Power = Питание
++Brightness = Яркость
++Volume = Громкость
++Volume mixer = Микшер громкости
++Quiet = Без звука
++Dark = Тёмная
++Light = Светлая
++Screenshot = Снимок экрана
++Colour picker = Пипетка
++Night light = Ночной свет
++Cast = Трансляция
++Accessibility = Специальные возможности
++In the background = В фоне
++App in the background = Фоновое приложение
++is listening = использует микрофон
++Network settings = Параметры сети
++Wi-Fi is off = Wi-Fi выключен
++Windows hides the network list = Windows скрывает список сетей
++Allow location access for desktop apps = Разрешите классическим приложениям доступ к местоположению
++Looking for networks… = Поиск сетей…
++Devices = Устройства
++Bluetooth is off = Bluetooth выключен
++No paired devices = Нет сопряжённых устройств
++Charging = Заряжается
++Plugged in = От сети
++On battery = От батареи
++left = осталось
++Mode = Режим
++Plan = Схема
++Power settings = Параметры питания
++Connected = Подключено
++Connect = Подключить
++Password = Пароль
++Paired = Сопряжено
++Play through = Воспроизводить через
++Apps = Приложения
++Nothing is playing = Ничего не воспроизводится
++System sounds = Системные звуки
++Unmute = Включить звук
++Mute = Выключить звук
++Muted = Звук выключен
++Game = Игра
++App = Приложение
++Run as administrator = Запуск от имени администратора
++Unpin from the bar = Открепить от панели
++Pin to the bar = Закрепить на панели
++Pin to Start = Закрепить в меню «Пуск»
++Folder = Папка
++File = Файл
++Show in folder = Показать в папке
++Copy the path = Копировать путь
++Open file location = Расположение файла
++App settings = Параметры приложения
++Uninstall… = Удалить…
++Uninstall = Удалить
++Uninstall {}? = Удалить {}?
++Cancel = Отмена
++Uninstalling {} = Удаление {}
++{} is uninstalled = Приложение {} удалено
++Result = Результат
++Timer = Таймер
++Command = Команда
++Web = Интернет
++Windows settings = Параметры Windows
++Settings = Настройки
++Open window = Открыть окно
++Open in the browser = Открыть в браузере
++Search with = Искать через
++Display = Дисплей
++Bluetooth and devices = Bluetooth и устройства
++Wi-Fi = Wi-Fi
++Network and internet = Сеть и Интернет
++Colours = Цвета
++Installed apps = Установленные приложения
++Default apps = Приложения по умолчанию
++Startup apps = Автозагрузка
++Windows Update = Центр обновления Windows
++Power and sleep = Питание и спящий режим
++Storage = Память устройства
++Mouse = Мышь
++Keyboard = Клавиатура
++Language and region = Язык и регион
++Date and time = Дата и время
++Printers and scanners = Принтеры и сканеры
++Privacy and security = Конфиденциальность и защита
++Windows Security = Безопасность Windows
++Taskbar = Панель задач
++About this PC = Об этом компьютере
++General = Общие
++Appearance = Оформление
++Bar = Панель
++Home panel = Главная панель
++Start and search = Пуск и поиск
++Shortcuts = Сочетания клавиш
++Weather and accounts = Погода и аккаунты
++Privacy = Конфиденциальность
++About = О программе
++Clock and status = Часы и состояние
++Pin icons = Закрепить значки
++Tray icons = Значки трея
++Show on the bar = Показать на панели
++No tray icons = В трее нет значков
++Pill = Карточка
++Memory = Память
++Processor = Процессор
++Disks = Диски
++Screen time = Экранное время
++Wallpaper = Обои
++Basics = Основные
++Language = Язык
++Automatic = Авто
++What to call you = Как к вам обращаться
++Size = Размер
++Small = Малый
++Normal = Обычный
++Large = Крупный
++Larger = Больше
++Clock = Часы
++Week starts on Monday = Неделя с понедельника
++Start with Windows = Запускать вместе с Windows
++Replace the taskbar = Заменить панель задач
++The Windows taskbar hides while this runs = Панель Windows скрыта, пока работает RustShell
++Keep space for the bar = Оставлять место для панели
++Maximised windows end above it = Развёрнутые окна не перекрывают панель
++Step aside for games = Игровой режим
++Hides everything and lets go of the keyboard while a game is full screen = В полноэкранных играх скрывать панель и отдавать клавиши Windows
++Glass = Стекло
++Theme = Тема
++Like Windows = Как в Windows
++Background = Фон
++Live blurs what is behind; wallpaper costs less = Живое размытие учитывает окна под панелью. Обои экономят ресурсы.
++Live = Живой
++Solid = Сплошной
++Tint = Оттенок
++How strongly the glass is coloured = Насыщенность цвета стекла
++Typeface = Шрифт
++Name of an installed font; empty for the system one = Имя установленного шрифта. Оставьте пустым для системного.
++Motion = Анимация
++Character = Характер
++Springy = Упругий
++Calm = Плавный
++Speed = Скорость
++Relaxed = Медленно
++Snappy = Быстро
++Scroll long titles = Прокручивать длинные названия
++Colour from the album cover = Цвет с обложки альбома
++Animation effects are switched off in Windows, so everything appears at once here too. = Анимация отключена в Windows. Элементы появляются сразу.
++Place on the screen = Положение на экране
++Bottom = Снизу
++Top = Сверху
++On every screen = На всех экранах
++Open apps = Открытые приложения
++On the bar of each screen = На панели каждого экрана
++All on main = На главном
++Only its own = Свои окна
++Floating panels = Всплывающие панели
++Open panels without moving the icons on the bar = Открывать панели без сдвига значков
++Hide by itself = Скрывать панель
++Touch the edge of the screen to bring it back = Для показа наведите на край экрана
++Never = Никогда
++When in the way = При перекрытии
++Always = Всегда
++The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume. = Панель скрывается, когда её перекрывает окно. Уведомления, коды и громкость остаются видны.
++The pill still comes out for notifications, codes and the volume. = Карточка по-прежнему показывает уведомления, коды и громкость.
++Islands = Островки
++Drag islands along the bar to arrange them. = Перетаскивайте островки вдоль панели, чтобы изменить их порядок.
++Magnify icons = Увеличивать значки
++Middle-click to close an app = Закрывать средней кнопкой мыши
++Closes all its windows instead of opening a new one = Закрывать все окна приложения при нажатии колёсика
++App icon size = Размер значков
++Show names while pointing = Названия при наведении
++Hidden from the bar = Скрыты с панели
++Show again = Вернуть
++What the pill opens = Содержимое главной карточки
++Music = Музыка
++Timer and focus = Таймер и концентрация
++Remembers what you copied = Хранит скопированные материалы
++Calendar = Календарь
++Length = Длительность
++Search = Поиск
++Search the web with = Поисковая система
++Find files = Искать файлы
++Uses the index Windows already keeps = Использовать существующий индекс Windows
++Show recent files = Показывать недавние файлы
++Show all apps = Показывать все приложения
++Without them only the pinned ones; search still finds everything = При отключении видны только закреплённые. Поиск работает по всем приложениям.
++Good to know = Подсказки
++Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there. = Введите выражение для расчёта или «таймер 10» для запуска таймера. Начните запрос с «yt», «gh», «wiki» или «maps» для поиска на сайте.
++Do not disturb = Не беспокоить
++New ones wait quietly in the home panel = Новые уведомления тихо собираются на главной панели
++Show in the pill = Показывать в карточке
++For how long = Длительность показа
++Offer login codes = Предлагать коды входа
++A code from a message is one click from the clipboard = Код из сообщения можно скопировать одним нажатием
++Windows shows its own banners too = Баннеры Windows тоже включены
++You can switch them off there = Их можно отключить в параметрах Windows
++Taken over from Windows = Системные сочетания
++Windows key = Клавиша Windows
++Start, Win+1–9, Win+A, Win+B, Win+S = Пуск, Win+1–9, Win+A, Win+B, Win+S
++Live window switcher; type to filter, Del closes = Переключатель окон с поиском. Del закрывает окно.
++Volume keys = Клавиши громкости
++The pill shows the volume instead of the Windows bubble = Показывать громкость в карточке
++All shortcuts = Все сочетания клавиш
++Open or switch to an app on the bar = Открыть приложение с панели или перейти к нему
++New window of that app = Новое окно приложения
++Apps in the background = Фоновые приложения
++Switch windows = Переключить окна
++Open a result as administrator = Открыть от имени администратора
++While a window that runs as administrator is in front, Windows keeps these keys to itself. = Если активно окно с правами администратора, сочетания клавиш обрабатывает Windows.
++Remove = Убрать
++Town = Город
++Weather comes from Open-Meteo once you choose one = После выбора города погода загружается с Open-Meteo
++Search for a town = Найти город
++Choose = Выбрать
++Units = Единицы измерения
++Calendars = Календари
++Refreshes every half hour = Обновление каждые полчаса
++Add a calendar = Добавить календарь
++Private .ics address from Google, Outlook or Apple = Закрытая ссылка .ics из Google, Outlook или Apple
++Accounts = Учётные записи
++Shows public contributions of this user = Показывать открытую активность пользователя
++User name = Имя пользователя
++Connected: limits update while you use it = Подключено. Лимиты обновляются по мере работы.
++Reads your limits from its status line, never your account = Лимиты читаются из строки состояния без доступа к аккаунту
++What stays here = Что хранится на компьютере
++There is no account and no tracking. Notes, codes, clipboard and screen time live in one folder on this PC and are never sent anywhere. = Учётная запись не нужна. Заметки, коды, буфер обмена и экранное время хранятся на компьютере.
++Remember what I copy = Запоминать скопированное
++Passwords from password managers are always skipped = Пароли из менеджеров паролей пропускаются
++What goes online = Запросы в Интернет
++GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser. = Для включённых функций используются Open-Meteo, добавленные вами календари и открытая активность GitHub. Поиск в Интернете открывается в браузере.
++Your data = Ваши данные
++Open folder = Открыть папку
++Version = Версия
++Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft. = Свободное ПО под лицензией GPL 3.0. Независимый проект, не связанный с Microsoft.
++The Windows taskbar comes back at once = Панель задач Windows сразу вернётся
++Accent = Цвет акцента
++As in Windows = Как в Windows
++Automatic follows the wallpaper = Авто подбирает цвет по обоям
++Search apps, files and the web = Поиск приложений, файлов и сайтов
++Account settings = Параметры учётной записи
++Pinned = Закреплённые
++Right-click an app to pin it here = Нажмите на приложение правой кнопкой, чтобы закрепить его здесь
++Recent = Недавние
++All apps = Все приложения
++As administrator = От администратора
++Nothing found = Ничего не найдено
++No windows = Нет окон
++Nothing matches = Нет совпадений
++This is = Знакомьтесь
++A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer. = Плавающая панель задач с карточкой для музыки, поиска, заметок и таймера.
++The Windows key opens Start and search = Клавиша Windows открывает «Пуск» и поиск
++No account, no tracking, everything stays on this PC = Без регистрации и отслеживания. Данные хранятся на компьютере.
++Quit at any time and your taskbar comes back = При выходе вернётся панель задач Windows
++How should it look? = Выберите оформление
++You can change all of this later in settings. = Всё это можно изменить позже в настройках.
++How deep should it go? = Что заменить в Windows?
++Everything here can be undone with one click. = Каждую замену можно отменить одним нажатием.
++Windows key and Alt+Tab = Клавиша Windows и Alt+Tab
++Open Start and the window switcher from here = Открывать «Пуск» и переключатель окон RustShell
++Be there right after signing in = Запускать при входе в систему
++in use = занято
++Download = Получение
++Upload = Отправка
++Disk = Диск
++Free up space = Освободить место
++Personalisation = Персонализация
++Takes the most memory = Больше всего памяти используют
++Works the hardest = Самая высокая нагрузка
++Feels like = Ощущается как
++Wind = Ветер
++Humidity = Влажность
++Clear = Ясно
++Partly cloudy = Переменная облачность
++Cloudy = Облачно
++Fog = Туман
++Rain = Дождь
++Snow = Снег
++Storm = Гроза
++No numbers yet = Пока нет данных
++Choose where they should come from = Выберите источник данных
++Choose sources = Выбрать источники
++Limit = Лимит
++Month = Месяц
++limit nearly used up = лимит почти исчерпан
++limit is back = лимит восстановлен
++There is no such file = Файл не найден
++Where the numbers come from = Источники данных
++Found: = Найдено
++Not on this PC. It knows the limits of all accounts you use in it = Не установлен. Показывает лимиты ваших аккаунтов.
++Reads what it writes down on this PC = Читает данные, сохранённые на компьютере
++No limits in there = Лимиты не найдены
++Something else = Другой источник
++A JSON file or an https:// address = Файл JSON или адрес https://
++Example of such a file = Пример файла
++Any program or script can write one = Файл может создать любая программа или скрипт
++On the bar = На панели
++In the panel = В карточке
++Hidden = Скрыто
++Which limit = Выбор лимита
++The most used = Самый израсходованный
++Numbers and rings show = Числа и кольца показывают
++What is left = Остаток
++What is used = Расход
++what is left = осталось
++what is used = использовано
++{} left = Осталось {}
++Left: = Осталось
++How much to show = Вид на панели
++A click always shows everything = По нажатию доступны все сведения
++Only rings = Кольца
++Numbers = Числа
++Names too = С названиями
++Show this island = Показывать островок
++Tell me about my limits = Уведомления о лимитах
++When one is nearly used up, and when it is back = Когда лимит почти исчерпан или восстановлен
++resets in = сброс через
++just reset = только что обновлено
++Session = Сеанс
++Week = Неделя
++at this pace runs out in = при таком темпе хватит ещё на
++Last seen = Последняя активность
++Whose contributions? = Чью активность показывать?
++Nothing to show yet = Пока нет данных
++Enter a user name in settings = Введите имя пользователя в настройках
++Streak = Дней подряд
++Open profile = Открыть профиль
++Next day = Следующий день
++Previous day = Предыдущий день
++Yesterday = Вчера
++Nothing recorded that day = За этот день нет данных
++Login code = Код входа
++Menu = Меню
++Waiting for your answer = Ожидает ответа
++Waiting for your permission = Ожидает разрешения
++Stopped by an error = Остановлено из-за ошибки
++Finished = Готово
++At work = В работе
++Agents = Агенты
++The pill tells, a click opens the thread = Нажмите на карточку, чтобы открыть диалог
++T3 Code is not on this computer = T3 Code не установлен
++When needed = При необходимости
++Also when done = И по завершении
++From other programs = Из других программ
++This window stays where it is = Окно осталось на месте
++It runs as administrator, so Windows does not let others move it. = Окно запущено с правами администратора. Windows запрещает его перемещать.
++New version = Новая версия
++Update Smooth = Обновить RustShell
++Update to {} = Обновить до {}
++You have {} = Установлена версия {}
++Looking for a new version… = Поиск новой версии…
++This is the newest version = Установлена последняя версия
++All changes = Все изменения
++Fetching the new version = Загрузка новой версии
++Starting it = Запуск
++Try again = Повторить
++Update now = Обновить сейчас
++looked at = проверено
++See what is new = Что нового
++Look again = Проверить ещё раз
++Look for a new one = Проверить обновления
++Look for new versions = Искать обновления
++Asks GitHub a few times a day; nothing is installed by itself = Проверка GitHub несколько раз в день без автоматической установки
++Smooth {} is here = Доступна версия RustShell {}
++Smooth is now {} = RustShell обновлён до {}
++Click to see what is new = Нажмите, чтобы узнать об изменениях
++Smooth {} did not start = Не удалось запустить RustShell {}
++So this is {} again = Возврат к версии {}
++GitHub does not answer = GitHub не отвечает
++What arrived is not what was published = Полученный файл отличается от опубликованного
++Smooth cannot change its own file: = RustShell не может заменить свой файл
++The new version does not start on this computer = Новая версия не запускается на этом компьютере
++All = Все
++Pictures = Изображения
++Texts = Текст
++Files = Файлы
++Code = Код
++Clipboard = Буфер обмена
++Search what you copied = Поиск в буфере обмена
++Paste = Вставить
++Only copy = Только копировать
++Kept = Закреплено
++Draw on it = Рисовать
++Drag it anywhere = Перетащите в нужное место
++Show everything = Показать всё
++It is no longer there = Объект больше недоступен
++The file was moved or deleted = Файл перемещён или удалён
++Ctrl+V puts it where you want it = Нажмите Ctrl+V для вставки
++What you copied = Скопированное
++What you copied, with pictures and a search = История буфера обмена с изображениями и поиском
++What you copy is not remembered = История буфера обмена отключена
++You decide that in the settings, under Privacy = Измените это в разделе «Конфиденциальность»
++Needs “Remember what I copy”, under Privacy = Включите «Запоминать скопированное» в разделе «Конфиденциальность»
++Screenshots = Снимки экрана
++They wait in the pill for a moment, to be dragged where you need them = Снимки ненадолго появляются в карточке. Их можно перетащить в нужное место.
++Show desktop = Показать рабочий стол
++Show desktop · Win+D = Рабочий стол · Win+D
++Show desktop or restore windows · Win+D = Показать рабочий стол или вернуть окна · Win+D
+diff --git a/crates/platform/src/keys.rs b/crates/platform/src/keys.rs
+index f1b639c..f994160 100644
+--- a/crates/platform/src/keys.rs
++++ b/crates/platform/src/keys.rs
+@@ -13,6 +13,10 @@ use windows::Win32::UI::WindowsAndMessaging::*;
+ pub enum Key {
+     /// The Windows key on its own.
+     Win,
++    /// Win+E opens the RustShell file manager.
++    Explorer,
++    /// Ctrl+Shift+Esc opens the RustShell task manager.
++    TaskManager,
+     /// Win+1…9, counted from 0; with Shift: a new window.
+     App(usize, bool),
+     Quick,
+@@ -33,6 +37,8 @@ pub enum Key {
+ 
+ pub static WIN: AtomicBool = AtomicBool::new(false);
+ pub static ALT_TAB: AtomicBool = AtomicBool::new(false);
++pub static WIN_E: AtomicBool = AtomicBool::new(false);
++pub static TASK_MANAGER: AtomicBool = AtomicBool::new(false);
+ pub static VOLUME: AtomicBool = AtomicBool::new(false);
+ pub static CLIPS: AtomicBool = AtomicBool::new(false);
+ /// Set by the shell while the window switcher is open.
+@@ -75,8 +81,11 @@ struct Verdict {
+     key: Option<Key>,
+ }
+ struct On {
++    extra_shortcuts: bool,
+     win: bool,
+     alt_tab: bool,
++    explorer: bool,
++    task_manager: bool,
+     volume: bool,
+     clips: bool,
+     switching: bool,
+@@ -103,6 +112,7 @@ impl Machine {
+         self.alt &= h.alt;
+         self.shift &= h.shift;
+         if !h.ctrl {
++            self.down[VK_CONTROL.0 as usize] = false;
+             self.down[VK_LCONTROL.0 as usize] = false;
+             self.down[VK_RCONTROL.0 as usize] = false;
+         }
+@@ -137,7 +147,7 @@ impl Machine {
+                     }
+                 } else {
+                     self.win = false;
+-                    if !self.used && (on.win || self.kept) {
++                    if was && !self.used && (on.win || self.kept) {
+                         out.mask = true;
+                         if !self.kept {
+                             out.key = Some(Key::Win);
+@@ -180,7 +190,14 @@ impl Machine {
+                 return Verdict { swallow: true, mask: false, key: (down && !(was && k == Key::Mute)).then_some(k) };
+             }
+         }
+-        if v == VK_TAB && self.alt && !self.win && on.alt_tab {
++        let ctrl = [VK_CONTROL, VK_LCONTROL, VK_RCONTROL].iter().any(|k| self.down[k.0 as usize]);
++        if on.task_manager && v == VK_ESCAPE && ctrl && self.shift && !self.alt && !self.win {
++            return Verdict { swallow: true, mask: false, key: (down && !was).then_some(Key::TaskManager) };
++        }
++        if on.win && v == VK_ESCAPE && ctrl && !self.shift && !self.alt && !self.win {
++            return Verdict { swallow: true, mask: false, key: (down && !was).then_some(Key::Win) };
++        }
++        if v == VK_TAB && self.alt && !self.win && on.alt_tab && (!ctrl || on.switching || on.extra_shortcuts) {
+             self.alt_kept = true;
+             return Verdict { swallow: true, mask: false, key: down.then_some(Key::Switch(self.shift)) };
+         }
+@@ -189,10 +206,11 @@ impl Machine {
+             return Verdict { swallow: true, mask: false, key: down.then_some(Key::SwitchKey(vk)) };
+         }
+         if self.win {
+-            if !self.alt && !self.down[VK_LCONTROL.0 as usize] && !self.down[VK_RCONTROL.0 as usize] {
++            if !self.alt && !ctrl {
+                 let k = match vk {
++                    0x45 if on.explorer && !self.shift => Some(Key::Explorer),
+                     0x56 if on.clips && !self.shift => Some(Key::Clips),
+-                    _ if !on.win => None,
++                    _ if !on.win || !on.extra_shortcuts => None,
+                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
+                     0x41 if !self.shift => Some(Key::Quick),
+                     0x42 if !self.shift => Some(Key::Tray),
+@@ -246,7 +264,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+             let k = &*(l.0 as *const KBDLLHOOKSTRUCT);
+             if k.dwExtraInfo != OURS {
+                 let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+-                let on = On { win: WIN.load(Relaxed), alt_tab: ALT_TAB.load(Relaxed), volume: VOLUME.load(Relaxed), clips: CLIPS.load(Relaxed), switching: SWITCHING.load(Relaxed) };
++                let on = On { extra_shortcuts: false, win: WIN.load(Relaxed), alt_tab: ALT_TAB.load(Relaxed), explorer: WIN_E.load(Relaxed), task_manager: TASK_MANAGER.load(Relaxed), volume: VOLUME.load(Relaxed), clips: CLIPS.load(Relaxed), switching: SWITCHING.load(Relaxed) };
+                 let v = STATE.with_borrow_mut(|(m, post)| {
+                     let held = |v: VIRTUAL_KEY| GetAsyncKeyState(v.0 as i32) < 0;
+                     let v = VIRTUAL_KEY(k.vkCode as u16);
+@@ -284,25 +302,25 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+ }
+ 
+ /// Install the hook. Does nothing if it is already there.
+-pub fn start(post: Post<Key>) {
++pub fn start(post: Post<Key>) -> bool {
+     if THREAD.load(Relaxed) != 0 {
+-        return;
++        return true;
+     }
+     let (tx, rx) = std::sync::mpsc::channel();
+     crate::util::thread("keys", move || unsafe {
+         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+         STATE.set((Machine::default(), Some(post)));
+-        let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0);
++        let Ok(h) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0) else { return };
++        // Create the message queue before reporting readiness to stop().
++        let _ = PeekMessageW(&mut MSG::default(), None, 0, 0, PM_NOREMOVE);
+         THREAD.store(GetCurrentThreadId(), Relaxed);
+         let _ = tx.send(());
+         let mut m = MSG::default();
+         while GetMessageW(&mut m, None, 0, 0).as_bool() {}
+-        if let Ok(h) = h {
+-            let _ = UnhookWindowsHookEx(h);
+-        }
++        let _ = UnhookWindowsHookEx(h);
+         THREAD.store(0, Relaxed);
+     });
+-    let _ = rx.recv_timeout(std::time::Duration::from_secs(2));
++    rx.recv_timeout(std::time::Duration::from_secs(2)).is_ok()
+ }
+ /// Remove the hook entirely, for example while a game runs.
+ pub fn stop() {
+@@ -324,7 +342,7 @@ pub fn stop() {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-    const ALL: On = On { win: true, alt_tab: true, volume: true, clips: true, switching: false };
++    const ALL: On = On { extra_shortcuts: true, win: true, alt_tab: true, explorer: false, task_manager: false, volume: true, clips: true, switching: false };
+     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
+         keys.iter().map(|k| m.step(k.0, k.1, on)).collect()
+     }
+@@ -406,9 +424,68 @@ mod tests {
+         m.agree(0x41, Held { win: false, alt: false, shift: false, ctrl: false });
+         assert_eq!(m.step(0x41, true, &ALL), Verdict::default(), "just the letter a");
+     }
++    #[test]
++    fn rustshell_takes_only_start_and_switcher() {
++        let on = On { extra_shortcuts: false, volume: false, clips: false, ..ALL };
++        let single = |keys: &[(u16, bool)]| run(&mut Machine::default(), &on, keys);
++        for win in [LWIN, VK_RWIN.0] {
++            assert_eq!(single(&[(win, true), (win, false)])[1].key, Some(Key::Win));
++            for other in [0x31, 0x41, 0x42, 0x45, 0x53, 0x56, TAB] {
++                assert!(single(&[(win,true),(other,true),(other,false),(win,false)]).iter().all(|v| *v == Verdict::default()));
++            }
++        }
++        let ctrl = VK_LCONTROL.0;
++        assert_eq!(single(&[(ctrl,true),(VK_ESCAPE.0,true)])[1].key, Some(Key::Win));
++        assert_eq!(single(&[(ctrl,true),(VK_LSHIFT.0,true),(VK_ESCAPE.0,true)])[2], Verdict::default());
++        assert_eq!(single(&[(ctrl,true),(ALT,true),(TAB,true)])[2], Verdict::default());
++        assert_eq!(single(&[(ALT,true),(VK_LSHIFT.0,true),(TAB,true)])[2].key, Some(Key::Switch(true)));
++        let v = run(&mut Machine::default(), &On { alt_tab: false, ..on }, &[(ALT,true),(TAB,true)]);
++        assert_eq!(v[1], Verdict::default());
++        let v = run(&mut Machine::default(), &On { win: false, ..on }, &[(LWIN,true),(LWIN,false)]);
++        assert_eq!(v[1], Verdict::default());
++    }
++
++    #[test]
++    fn win_e_is_independent_and_masks_start() {
++        let on = On { extra_shortcuts: false, win: false, explorer: true, ..ALL };
++        for win in [LWIN, VK_RWIN.0] {
++            let v = run(&mut Machine::default(), &on, &[(win,true),(0x45,true),(0x45,true),(0x45,false),(win,false)]);
++            assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::Explorer) });
++            assert_eq!(v[2], Verdict { swallow: true, ..Default::default() });
++            assert!(v[3].swallow);
++            assert_eq!(v[4], Verdict { mask: true, ..Default::default() });
++        }
++        let no = On { extra_shortcuts: false, explorer: false, ..ALL };
++        assert!(run(&mut Machine::default(), &no, &[(LWIN,true),(0x45,true),(0x45,false),(LWIN,false)]).iter().all(|v| *v == Verdict::default()));
++        for modifier in [VK_LSHIFT.0, VK_LCONTROL.0, VK_CONTROL.0, ALT] {
++            let v = run(&mut Machine::default(), &on, &[(LWIN,true),(modifier,true),(0x45,true),(0x45,false),(modifier,false),(LWIN,false)]);
++            assert!(v.iter().all(|v| *v == Verdict::default()));
++        }
++    }
++
++    #[test]
++    fn task_manager_is_independent_and_consumes_only_escape() {
++        let on = On { extra_shortcuts: false, win: false, task_manager: true, ..ALL };
++        let esc = VK_ESCAPE.0;
++        for (ctrl, shift) in [(VK_LCONTROL.0,VK_LSHIFT.0),(VK_RCONTROL.0,VK_RSHIFT.0),(VK_CONTROL.0,VK_SHIFT.0)] {
++            let v = run(&mut Machine::default(), &on, &[(ctrl,true),(shift,true),(esc,true),(esc,true),(ctrl,false),(esc,false),(shift,false)]);
++            assert_eq!(v[2], Verdict { swallow: true, mask: false, key: Some(Key::TaskManager) });
++            assert_eq!(v[3], Verdict { swallow: true, ..Default::default() });
++            assert!(v[5].swallow && !v[4].swallow && !v[6].swallow);
++            let v = run(&mut Machine::default(), &on, &[(shift,true),(ctrl,true),(esc,true)]);
++            assert_eq!(v[2].key, Some(Key::TaskManager));
++        }
++        let no = On { task_manager: false, ..ALL };
++        assert_eq!(run(&mut Machine::default(), &no, &[(VK_LCONTROL.0,true),(VK_LSHIFT.0,true),(esc,true)])[2], Verdict::default());
++        let v = run(&mut Machine::default(), &ALL, &[(VK_LCONTROL.0,true),(esc,true)]);
++        assert_eq!(v[1].key, Some(Key::Win));
++        let v = run(&mut Machine::default(), &on, &[(VK_LCONTROL.0,true),(VK_LSHIFT.0,true),(ALT,true),(esc,true)]);
++        assert_eq!(v[3], Verdict::default());
++    }
++
+     #[test]
+     fn everything_off_changes_nothing() {
+-        let off = On { win: false, alt_tab: false, volume: false, clips: false, switching: false };
++        let off = On { extra_shortcuts: false, win: false, alt_tab: false, explorer: false, task_manager: false, volume: false, clips: false, switching: false };
+         let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
+         assert!(v.iter().all(|v| *v == Verdict::default()));
+     }
+diff --git a/crates/platform/src/taskbar.rs b/crates/platform/src/taskbar.rs
+index e768d3e..4527505 100644
+--- a/crates/platform/src/taskbar.rs
++++ b/crates/platform/src/taskbar.rs
+@@ -23,17 +23,21 @@ fn note() -> PathBuf {
+ 
+ /// Explorer's taskbars. The tray host of this app has the same class name and must not be touched.
+ pub fn explorer_bars() -> Vec<HWND> {
++    find_bars(false)
++}
++fn find_bars(visible_only: bool) -> Vec<HWND> {
+     let mut out = vec![];
+     unsafe {
+         for class in [w!("Shell_TrayWnd"), w!("Shell_SecondaryTrayWnd")] {
+             let mut after = None;
+             while let Ok(h) = FindWindowExW(None, after, class, None) {
++                after = Some(h);
++                if visible_only && !IsWindowVisible(h).as_bool() { continue; }
+                 let mut pid = 0;
+                 GetWindowThreadProcessId(h, Some(&mut pid));
+                 if pid != GetCurrentProcessId() && crate::util::process_path(pid).is_some_and(|p| p.to_lowercase().ends_with("\\explorer.exe")) {
+                     out.push(h);
+                 }
+-                after = Some(h);
+             }
+         }
+     }
+@@ -108,7 +112,7 @@ pub fn cover() {
+     if RETURNED.load(SeqCst) || !hidden() {
+         return;
+     }
+-    for h in explorer_bars() {
++    for h in find_bars(true) {
+         unsafe {
+             if IsWindowVisible(h).as_bool() {
+                 // Not waiting: if Explorer hangs, the bar must not hang with it.
+diff --git a/crates/platform/src/util.rs b/crates/platform/src/util.rs
+index 1d6570d..c723387 100644
+--- a/crates/platform/src/util.rs
++++ b/crates/platform/src/util.rs
+@@ -41,7 +41,7 @@ pub fn data_dir() -> PathBuf {
+         return p.into();
+     }
+     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+-    base.join(smooth_core::APP)
++    base.join("RustShell").join("Preview")
+ }
+ 
+ pub fn now() -> i64 {
+@@ -146,6 +146,18 @@ pub struct SystemLook {
+     /// The accent colour of Windows as `0xrrggbb`. Programs with moving wallpapers can keep it in step with the picture.
+     pub accent: Option<u32>,
+ }
++pub fn system_language() -> smooth_core::config::Lang {
++    use smooth_core::config::Lang;
++    let mut lang = [0u16; 85];
++    let id = unsafe {
++        windows::Win32::Globalization::GetUserDefaultLocaleName(&mut lang);
++        windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff
++    };
++    if id == 0x19 || text(&lang).starts_with("ru") { Lang::Ru }
++    else if id == 0x15 || text(&lang).starts_with("pl") { Lang::Pl }
++    else { Lang::En }
++}
++
+ pub fn system_look() -> SystemLook {
+     const P: &str = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+     unsafe {
+@@ -178,15 +190,19 @@ pub struct Monitor {
+     pub primary: bool,
+ }
+ pub fn monitors() -> Vec<Monitor> {
++    monitor_areas(false)
++}
++pub fn monitor_areas(work_area: bool) -> Vec<Monitor> {
+     unsafe extern "system" fn add(m: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> BOOL {
+         unsafe {
+-            let out = &mut *(l.0 as *mut Vec<Monitor>);
++            let (out, work) = &mut *(l.0 as *mut (Vec<Monitor>, bool));
+             let mut i = MONITORINFOEXW::default();
+             i.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+             if GetMonitorInfoW(m, &mut i as *mut _ as _).as_bool() {
+                 let (mut dx, mut dy) = (96, 96);
+                 let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+-                let r = i.monitorInfo.rcMonitor;
++                // Exclude Explorer's bar in preview, but never subtract our own reserved strip.
++                let r = if *work { i.monitorInfo.rcWork } else { i.monitorInfo.rcMonitor };
+                 out.push(Monitor {
+                     id: m.0 as isize,
+                     name: text(&i.szDevice),
+@@ -201,10 +217,11 @@ pub fn monitors() -> Vec<Monitor> {
+             true.into()
+         }
+     }
+-    let mut v: Vec<Monitor> = vec![];
++    let mut output = (Vec::<Monitor>::new(), work_area);
+     unsafe {
+-        let _ = EnumDisplayMonitors(None, None, Some(add), LPARAM(&mut v as *mut _ as isize));
++        let _ = EnumDisplayMonitors(None, None, Some(add), LPARAM(&mut output as *mut _ as isize));
+     }
++    let mut v = output.0;
+     v.sort_by_key(|m| (!m.primary, m.x, m.y));
+     v
+ }
+diff --git a/crates/platform/src/wins.rs b/crates/platform/src/wins.rs
+index 5edf8c7..9655566 100644
+--- a/crates/platform/src/wins.rs
++++ b/crates/platform/src/wins.rs
+@@ -291,6 +291,7 @@ pub fn move_to(h: isize, l: &Landing) -> bool {
+ fn id_of(m: HMONITOR) -> isize {
+     m.0 as isize
+ }
++
+ pub fn minimize(h: isize) {
+     unsafe {
+         // A program that runs as administrator does not take this from us, but it does take the command of its own menu.
+diff --git a/crates/shell/Cargo.toml b/crates/shell/Cargo.toml
+index 936270d..39c2974 100644
+--- a/crates/shell/Cargo.toml
++++ b/crates/shell/Cargo.toml
+@@ -1,17 +1,19 @@
+ [package]
+ name = "smooth-shell"
+ description = "A shell for Windows 11: a floating bar of glass islands and a pill that turns into whatever you need"
+-version.workspace = true
++version = "0.3.3"
+ edition.workspace = true
+ rust-version.workspace = true
+ authors.workspace = true
+ license.workspace = true
+ 
+ [[bin]]
+-name = "smooth"
++name = "RustShell"
+ path = "src/main.rs"
+ 
+ [dependencies]
++rust-explorer = { path = "../../../WinRust/plugins/rust-explorer" }
++rtaskmgr-win32 = { path = "../../../WinRust/plugins/rtaskmgr-win32" }
+ smooth-core.workspace = true
+ smooth-motion.workspace = true
+ smooth-compose.workspace = true
+@@ -23,3 +25,6 @@ windows-numerics.workspace = true
+ 
+ [build-dependencies]
+ winresource = "0.1"
++
++[dependencies.winrust-common]
++path = "../../../WinRust/common"
+diff --git a/crates/shell/build.rs b/crates/shell/build.rs
+index d0436bc..f670f78 100644
+--- a/crates/shell/build.rs
++++ b/crates/shell/build.rs
+@@ -2,7 +2,7 @@
+ fn main() {
+     println!("cargo:rerun-if-changed=res");
+     let mut r = winresource::WindowsResource::new();
+-    r.set_icon("res/smooth.ico").set_manifest_file("res/smooth.manifest").set("ProductName", "Smooth").set("FileDescription", "Smooth").set("LegalCopyright", "Smooth contributors, GPL-3.0");
++    r.set_icon("res/smooth.ico").set_manifest_file("res/smooth.manifest").set("ProductName", "RustShell").set("FileDescription", "RustShell Preview").set("LegalCopyright", "Smooth contributors, GPL-3.0");
+     if let Err(e) = r.compile() {
+         // The program works without it, for those who build without the resource compiler.
+         println!("cargo:warning=no icon: {e}");
+diff --git a/crates/shell/src/acts.rs b/crates/shell/src/acts.rs
+index cfe60ea..8bbf912 100644
+--- a/crates/shell/src/acts.rs
++++ b/crates/shell/src/acts.rs
+@@ -11,7 +11,7 @@ use smooth_core::removal::Remove;
+ use smooth_core::stash::StashKind;
+ use smooth_core::store::{OwnEvent, Todo};
+ use smooth_core::{quickadd, Rect};
+-use smooth_platform::{apps, audio, clipboard, media, net, notify, power, taskbar, tray, util, wallpaper, wins};
++use smooth_platform::{apps, audio, clipboard, media, net, notify, power, tray, util, wallpaper, wins};
+ use std::time::{Duration, Instant};
+ 
+ /// Where an action was started.
+@@ -26,6 +26,7 @@ pub struct At {
+ 
+ impl App {
+     pub fn act(&mut self, a: Act, at: At) {
++        self.eco_timer(false);
+         // A menu is gone once something was chosen from it.
+         if at.slot == Slot::Menu {
+             self.close_menu();
+@@ -49,7 +50,7 @@ impl App {
+                 if self.is_open(&w, at.monitor) && !self.soft {
+                     self.close(true)
+                 } else {
+-                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
++                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Start | What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
+                     self.open(w, Some(at.monitor), from)
+                 }
+             }
+@@ -332,6 +333,17 @@ impl App {
+                 self.st.screen_day = d.clamp(-59, 0);
+                 self.dirty |= topic::VIEW | topic::SCREEN;
+             }
++            Act::ToggleDesktop => {
++                self.close(false);
++                // The native Shell automation command can silently do nothing with a replacement tray.
++                winrust_common::desktop::toggle();
++            }
++            Act::Tool(tool) => {
++                match tool.start(None) {
++                    Ok(()) => { self.expect(); self.close(false); }
++                    Err(e) => { self.close(true); self.say("Не удалось запустить модуль", &e.to_string()); }
++                }
++            }
+             Act::Url(u) => {
+                 self.expect();
+                 self.close(false);
+@@ -341,13 +353,20 @@ impl App {
+                         // Our own panel should not be in the picture.
+                         std::thread::sleep(Duration::from_millis(350));
+                     }
+-                    util::open(&u);
++                    let p = std::path::Path::new(&u);
++                    if !p.is_absolute() || !p.is_dir() || crate::rustshell::Tool::Explorer.start(Some(p)).is_err() {
++                        util::open(&u);
++                    }
+                 });
+             }
+             Act::Reveal(p) => {
+                 self.expect();
+                 self.close(false);
+-                util::thread("open", move || util::reveal(&p));
++                util::thread("open", move || {
++                    if crate::rustshell::Tool::Explorer.start(Some(std::path::Path::new(&p))).is_err() {
++                        util::reveal(&p);
++                    }
++                });
+             }
+             Act::Copy(t) => {
+                 if self.copy(&t) {
+@@ -376,7 +395,6 @@ impl App {
+                 self.st.claude_ready = crate::install::claude_ready();
+                 self.dirty |= topic::VIEW | topic::LIMITS;
+             }
+-            Act::LookForUpdate => self.look_for_update(),
+             Act::Update => {
+                 if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
+                     self.st.update.stage = Stage::Fetching(0.0);
+@@ -389,18 +407,6 @@ impl App {
+                 crate::pick::colour(&self.link);
+             }
+             Act::Quit => self.quit(),
+-            Act::RestartExplorer => util::thread("explorer", || {
+-                let mut pids: Vec<u32> = taskbar::explorer_bars().into_iter().map(wins::pid).collect();
+-                pids.dedup();
+-                for p in pids {
+-                    wins::end(p);
+-                }
+-                // Windows usually starts it again by itself.
+-                std::thread::sleep(Duration::from_secs(3));
+-                if taskbar::explorer_bars().is_empty() {
+-                    util::run("explorer.exe", "", false);
+-                }
+-            }),
+         }
+     }
+ 
+diff --git a/crates/shell/src/app.rs b/crates/shell/src/app.rs
+index 03b3c80..006533d 100644
+--- a/crates/shell/src/app.rs
++++ b/crates/shell/src/app.rs
+@@ -33,9 +33,13 @@ use windows::core::Result;
+ use windows::Win32::System::WinRT::*;
+ use windows::Win32::UI::WindowsAndMessaging::*;
+ 
++// RustShell must not install or update itself as stock Smooth.
++const UPSTREAM_UPDATES: bool = false;
++
+ /// Things that happen at a time.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub enum Tick {
++    Eco,
+     Minute,
+     Second,
+     Stats,
+@@ -237,6 +241,7 @@ impl App {
+         let gfx = Gfx::new()?;
+         gfx.shared.set_family(&cfg.look.font);
+         let mut st = State::new(cfg, look);
++        st.preview = run.trial;
+         st.user = util::user_name();
+         st.todos = store::load(&file("todos.json"));
+         st.own = store::load(&file("events.json"));
+@@ -327,6 +332,7 @@ impl App {
+         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
+             a.at(t, now);
+         }
++        a.eco_timer(false);
+         a.arrived();
+         if !a.st.cfg.general.welcomed && !run.hands_off {
+             a.open(What::Welcome(0), None, None);
+@@ -462,7 +468,7 @@ impl App {
+             _ => None,
+         };
+         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
+-        let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
++        let stats = !self.st.eco.asleep && (widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured));
+         if stats && !self.waiting(Tick::Stats) {
+             // Real numbers as soon as possible: the processor's load needs two looks.
+             self.after(
+@@ -495,7 +501,12 @@ impl App {
+             self.cancel(Tick::Pill);
+             self.at(Tick::Pill, t);
+         }
+-        let dance = self.visible && !self.game && playing && !self.motion.reduced && self.screens.iter().any(|s| s.has_wave());
++        let dance = !self.st.eco.asleep && self.visible && !self.game && playing && !self.motion.reduced && self.screens.iter().any(|s| s.has_wave());
++        if (self.st.eco.polling, self.st.eco.wave) != (stats, dance) {
++            self.st.eco.polling = stats;
++            self.st.eco.wave = dance;
++            if self.panel() == Some(&What::Widget(Island::RustShell)) { self.dirty |= topic::VIEW; }
++        }
+         if dance != self.listening {
+             self.listening = dance;
+             if dance {
+@@ -524,6 +535,8 @@ impl App {
+                 }
+                 self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home) { topic::MEDIA } else { 0 };
+             }
++            Tick::Eco => self.eco_timer(true),
++            Tick::Stats if self.st.eco.asleep => (),
+             Tick::Stats => {
+                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
+                     Some(What::Widget(Island::Memory)) => Some(true),
+@@ -566,7 +579,13 @@ impl App {
+                 self.look_around();
+                 self.after(Tick::Look, 2000);
+             }
+-            Tick::Cover => taskbar::cover(),
++            Tick::Cover => {
++                if !self.run.trial && self.st.cfg.general.replace_taskbar {
++                    taskbar::cover();
++                    // Explorer can reveal the taskbar again within the WinEvent debounce interval.
++                    self.after(Tick::Cover, 500);
++                }
++            }
+             Tick::Tip => self.show_tip(),
+             Tick::Unhover => {
+                 if self.soft {
+@@ -625,6 +644,7 @@ impl App {
+                     self.after(Tick::Github, 60 * 60_000);
+                 }
+             }
++            Tick::Limits if self.st.eco.asleep => (),
+             Tick::Limits => {
+                 jobs::limits(&self.link, &self.st.cfg.ai);
+                 self.after(Tick::Limits, if self.st.cfg.bar.order.contains(&Island::Ai) { 60_000 } else { 600_000 });
+@@ -642,7 +662,7 @@ impl App {
+                 self.dirty |= topic::APPS | topic::PILL;
+             }
+             Tick::Update => {
+-                if self.st.cfg.general.updates && !self.st.update.busy() {
++                if UPSTREAM_UPDATES && self.st.cfg.general.updates && !self.st.update.busy() {
+                     crate::update::look(&self.link);
+                     self.after(Tick::Update, LOOK);
+                 }
+@@ -721,7 +741,7 @@ impl App {
+             Ev::Power => self.power(),
+             Ev::Explorer => {
+                 // A new taskbar knows nothing about the old one, nor about our strips.
+-                if !self.run.trial {
++                if !self.run.trial && self.st.cfg.general.replace_taskbar {
+                     taskbar::cover_again();
+                 }
+                 for s in &mut self.screens {
+@@ -735,7 +755,7 @@ impl App {
+                 self.save();
+             }
+             Ev::Call(Call::Quit) => self.quit(),
+-            Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
++            Ev::Call(Call::Show) => self.open(What::Widget(Island::RustShell), None, None),
+             Ev::Drop(h, files, text) => self.dropped(h, files, text),
+             Ev::Drag(h, at) => self.dragged(h, at),
+             Ev::Ask(h, n, a) => self.asked(h, n, a),
+@@ -860,6 +880,7 @@ impl App {
+                 st.track = t;
+                 self.dirty |= topic::MEDIA;
+             }
++            Msg::Levels(_) if st.eco.asleep => (),
+             Msg::Levels(v) => {
+                 st.levels = v;
+                 for s in self.screens.iter().filter(|s| s.has_wave()) {
+@@ -896,7 +917,7 @@ impl App {
+             Msg::Windows(wins::Change::Foreground) => self.tray_foreground(false),
+             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+             Msg::Windows(wins::Change::Taskbar) => {
+-                if !self.run.trial {
++                if !self.run.trial && self.st.cfg.general.replace_taskbar {
+                     taskbar::cover();
+                     self.after(Tick::Cover, 300);
+                 }
+@@ -1071,10 +1092,9 @@ impl App {
+     /// Everything about how it looks: language, colours, motion.
+     pub fn look(&mut self) {
+         let (cfg, sys) = (&self.st.cfg, self.st.look);
+-        smooth_core::i18n::set_polish(match cfg.general.language {
+-            Lang::Auto => sys.polish,
+-            Lang::En => false,
+-            Lang::Pl => true,
++        smooth_core::i18n::set_language(match cfg.general.language {
++            Lang::Auto => util::system_language(),
++            lang => lang,
+         });
+         let dark = match cfg.look.theme {
+             Theme::Dark => true,
+@@ -1120,7 +1140,7 @@ impl App {
+     }
+ 
+     fn monitors(&self) -> Vec<util::Monitor> {
+-        let all = util::monitors();
++        let all = util::monitor_areas(self.run.trial || !self.st.cfg.general.replace_taskbar);
+         match self.run.screens {
+             0 if self.st.cfg.bar.all_screens => all,
+             0 => all.into_iter().take(1).collect(),
+@@ -1132,6 +1152,7 @@ impl App {
+         for m in self.monitors() {
+             self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
+         }
++        if self.screens.is_empty() { return Err(windows::core::Error::from_thread()); }
+         for s in &self.screens {
+             crate::drop::accept(s.input);
+         }
+@@ -1157,7 +1178,9 @@ impl App {
+             }
+             return;
+         }
++        let panel = self.panel() == Some(&What::Widget(Island::RustShell));
+         self.start_over();
++        if panel && !self.screens.is_empty() { self.open(What::Widget(Island::RustShell), None, None); }
+         let _ = self.to.light.send(power::Cmd::Refresh);
+     }
+     pub fn start_over(&mut self) {
+@@ -1187,27 +1210,47 @@ impl App {
+     pub fn take_over(&mut self) {
+         let g = &self.st.cfg.general;
+         let on = !self.run.trial;
+-        keys::WIN.store(on && g.win_key, Relaxed);
+-        keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
+-        keys::VOLUME.store(on && g.media_keys, Relaxed);
+-        // The list of Windows does the job when ours has nothing to show.
+-        let clips = g.clips_key && self.st.cfg.feeds.clipboard;
+-        keys::CLIPS.store(on && clips, Relaxed);
+-        if on && !self.game && (g.win_key || g.alt_tab || g.media_keys || clips) {
+-            keys::start(self.link.post(Msg::Key));
+-        } else {
++        let wanted = on && !self.game && (g.win_key || g.alt_tab || g.win_e || g.task_manager_key);
++        keys::WIN.store(wanted && g.win_key, Relaxed);
++        keys::ALT_TAB.store(wanted && g.alt_tab, Relaxed);
++        keys::WIN_E.store(wanted && g.win_e, Relaxed);
++        keys::TASK_MANAGER.store(wanted && g.task_manager_key, Relaxed);
++        keys::VOLUME.store(false, Relaxed);
++        keys::CLIPS.store(false, Relaxed);
++        if !wanted {
+             keys::stop();
+-        }
+-        if on && g.replace_taskbar {
+-            taskbar::hide();
+-            self.after(Tick::Cover, 500);
+-            // Better before there is a tray host of ours in between, but not at any price.
+-            taskbar::finish(Duration::from_millis(300));
+-            tray::start(self.link.post(Msg::Tray));
++        } else if !keys::start(self.link.post(Msg::Key)) {
++            self.st.cfg.general.win_key = false;
++            self.st.cfg.general.alt_tab = false;
++            self.st.cfg.general.win_e = false;
++            self.st.cfg.general.task_manager_key = false;
++            keys::WIN.store(false, Relaxed);
++            keys::ALT_TAB.store(false, Relaxed);
++            keys::WIN_E.store(false, Relaxed);
++            keys::TASK_MANAGER.store(false, Relaxed);
++            self.say("Клавиши остались у Windows", "Не удалось подключить сочетания клавиш.");
++        }
++        if on && self.st.cfg.general.replace_taskbar {
++            if !taskbar::hidden() {
++                taskbar::hide();
++                taskbar::finish(Duration::from_secs(2));
++            }
++            if taskbar::hidden() {
++                self.after(Tick::Cover, 500);
++                tray::start(self.link.post(Msg::Tray));
++            } else {
++                // A failed or delayed save must not leave the taskbar unprotected.
++                self.st.cfg.general.replace_taskbar = false;
++                taskbar::give_back(Duration::ZERO);
++                self.after(Tick::Display, 500);
++                self.say("Панель Windows оставлена", "Не удалось сохранить состояние панели задач.");
++            }
+         } else if on {
++            self.cancel(Tick::Cover);
+             tray::stop();
+-            taskbar::give_back(Duration::ZERO);
+             self.st.tray.clear();
++            self.reserve();
++            if taskbar::hidden() { taskbar::give_back(Duration::from_secs(2)); }
+         }
+         self.reserve();
+     }
+@@ -1434,7 +1477,7 @@ impl App {
+         let now = util::now();
+         let secs = now - self.used.1;
+         self.used.1 = now;
+-        if self.visible && (1..=300).contains(&secs) && util::idle_seconds() < 180 && !self.used.0.is_empty() {
++        if self.st.cfg.bar.order.contains(&Island::ScreenTime) && self.visible && (1..=300).contains(&secs) && util::idle_seconds() < 180 && !self.used.0.is_empty() {
+             let id = self.used.0.clone();
+             self.st.screen.add(self.st.today(), &id, secs);
+             self.unsaved.screen = true;
+@@ -1464,6 +1507,7 @@ impl App {
+ 
+     /// Open a panel. `from`: what it belongs to; found out when not given.
+     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
++        self.eco_timer(false);
+         self.clear_tray_menu();
+         self.close_menu();
+         self.cancel(Tick::Unhover);
+@@ -1475,13 +1519,12 @@ impl App {
+         let island = match &what {
+             What::Widget(i) => *i,
+             What::Weather | What::Quick(_) => Island::Status,
+-            What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
+-            What::Windows(_) => Island::Apps,
++            What::Start | What::Windows(_) => Island::Apps,
+             _ => Island::Pill,
+         };
+         let from = from.or_else(|| {
+             let s = self.screen(monitor)?;
+-            if !self.st.cfg.bar.floating_panels || crate::overlay::panel_owner(&what).is_none() {
++            if crate::overlay::grows_from(&self.st, &what).is_some() || crate::overlay::panel_owner(&what).is_none() {
+                 return s.island(island).or_else(|| s.island(Island::Pill));
+             }
+             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
+@@ -1836,6 +1879,7 @@ impl App {
+                 self.st.timer = Some(Timer { total: t.total, ends: Instant::now() + left, paused: t.paused.then_some(left), focus: t.focus });
+             }
+         }
++        if !UPSTREAM_UPDATES { return; }
+         let was = self.memory.clone();
+         let own = Version::own();
+         let news = self.memory.begin(own);
+@@ -1863,6 +1907,7 @@ impl App {
+         }
+     }
+     pub fn look_for_update(&mut self) {
++        if !UPSTREAM_UPDATES { return; }
+         if !self.st.update.busy() {
+             self.st.update.stage = Stage::Looking;
+             self.dirty |= topic::UPDATE;
+@@ -1927,6 +1972,7 @@ impl App {
+         if was == now {
+             return;
+         }
++        self.eco_timer(false);
+         self.unsaved.config = true;
+         self.after(Tick::Save, 400);
+         if was.look != now.look || was.general.language != now.general.language {
+@@ -1949,10 +1995,13 @@ impl App {
+         }
+         let g = |c: &Config| {
+             let g = &c.general;
+-            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
++            (g.replace_taskbar, g.win_key, g.alt_tab, g.win_e, g.task_manager_key, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+         };
+         if g(&was) != g(&now) {
+             self.take_over();
++            if was.general.replace_taskbar != self.st.cfg.general.replace_taskbar {
++                self.after(Tick::Display, 350);
++            }
+             self.look_around();
+         }
+         if !now.alerts.shots || !now.feeds.clipboard {
+@@ -2055,3 +2104,41 @@ pub fn start(run: Run) -> Result<()> {
+     App::new(run)?.main_loop();
+     Ok(())
+ }
++
++/// Opt-in because it hides real windows briefly. Use a disposable SMOOTH_HOME.
++#[test]
++#[ignore = "interactive desktop required, toggles visible windows twice"]
++fn desktop_island_round_trip() -> Result<()> {
++    assert!(std::env::var_os("SMOOTH_HOME").is_some());
++    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
++    let _queue = unsafe { CreateDispatcherQueueController(DispatcherQueueOptions {
++        dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA
++    })? };
++    unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
++    let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 })?;
++    a.refresh(topic::ALL);
++    let s = &a.screens[0];
++    let r = s.island(Island::Desktop).expect("desktop island");
++    let (slot, place) = s.hit(&a.st, r.cx(), r.cy()).unwrap();
++    assert_eq!(slot, Slot::Bar(Island::Desktop));
++    let (spot, _) = s.spot(slot, place.unwrap()).unwrap();
++    assert!(matches!(spot.act, Act::ToggleDesktop));
++    let (h, x, y) = (s.input, (r.cx()*s.scale).round() as i32, (r.cy()*s.scale).round() as i32);
++    let click = |app: &mut App| {
++        app.input(Ev::Press(h, win::Button::Left, x, y));
++        app.input(Ev::Release(h, win::Button::Left, x, y));
++        std::thread::sleep(Duration::from_millis(850));
++    };
++    let windows = a.lister.list();
++    let visible: Vec<_> = windows.iter().filter(|w| !w.minimized).collect();
++    assert!(!visible.is_empty(), "open at least one normal window");
++    let iconic = |w: &wins::Win| unsafe { IsIconic(util::hwnd(w.hwnd)).as_bool() };
++    click(&mut a);
++    let hidden = visible.iter().filter(|w| iconic(w)).count();
++    click(&mut a);
++    let mismatched = windows.iter().filter(|w| wins::exists(w.hwnd) && iconic(w) != w.minimized).count();
++    println!("visible before = {}, minimized by click = {}, mismatches after second click = {}", visible.len(), hidden, mismatched);
++    assert!(hidden > 0);
++    assert_eq!(mismatched, 0);
++    Ok(())
++}
+diff --git a/crates/shell/src/guard.rs b/crates/shell/src/guard.rs
+index 5f1a4fb..5b0e0a9 100644
+--- a/crates/shell/src/guard.rs
++++ b/crates/shell/src/guard.rs
+@@ -17,8 +17,18 @@ fn spawn(how: &str, pid: u32) {
+         let _ = Command::new(exe).args([how, &pid.to_string()]).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn();
+     }
+ }
+-pub fn start() {
+-    spawn("--guard", std::process::id());
++fn ready(pid: u32) -> HSTRING {
++    HSTRING::from(format!("Local\\RustShellReady-{pid}"))
++}
++pub fn start() -> bool {
++    let pid = std::process::id();
++    unsafe {
++        let Ok(event) = CreateEventW(None, true, false, &ready(pid)) else { return false };
++        spawn("--guard", pid);
++        let ok = WaitForSingleObject(event, 3000) == WAIT_OBJECT_0;
++        let _ = CloseHandle(event);
++        ok
++    }
+ }
+ /// The guard is started by a process that ends at once. That way it belongs to nobody, and
+ /// "End process tree" in Task Manager does not reach it.
+@@ -28,46 +38,36 @@ pub fn detach(pid: u32) {
+ 
+ /// The guard itself.
+ pub fn watch(pid: u32) {
+-    let code = unsafe {
+-        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+-            return taskbar::restore();
++    unsafe {
++        let Ok(event) = OpenEventW(EVENT_MODIFY_STATE, false, &ready(pid)) else { return };
++        let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
++            let _ = CloseHandle(event);
++            return;
+         };
++        let _ = SetEvent(event);
++        let _ = CloseHandle(event);
+         // Holds almost nothing in memory while it waits.
+         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+-        let started = util::now();
+-        WaitForSingleObject(p, INFINITE);
+-        let mut code = 0;
+-        let _ = GetExitCodeProcess(p, &mut code);
++
++        let ended = WaitForSingleObject(p, INFINITE) == WAIT_OBJECT_0;
+         let _ = CloseHandle(p);
+-        (code, util::now() - started)
+-    };
+-    // The next copy may be there already. It looks after the taskbar itself.
+-    if !running() {
+-        taskbar::restore();
++        if !ended { return; }
+     }
++    // Recovery only. A crash must never relaunch the shell over the restored desktop.
+     let second = Duration::from_secs(1);
+-    std::thread::sleep(second * 2);
+-    taskbar::settle();
+-    // Come back after a crash, but not in circles, and not when somebody ended it on purpose.
+-    let (code, lived) = code;
+-    if (code == PANIC || code >= 0xC000_0000) && lived > 60 {
+-        if let Ok(exe) = std::env::current_exe() {
+-            let _ = Command::new(exe).spawn();
+-        }
+-        return;
+-    }
+     // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back,
+     // unless another copy has taken over.
+     for _ in 0..600 {
+         if !taskbar::hidden() || running() {
+             break;
+         }
+-        std::thread::sleep(second);
+         taskbar::restore();
+         if !taskbar::hidden() {
+             std::thread::sleep(second * 2);
+-            taskbar::settle();
++            if !running() { taskbar::settle(); }
++            break;
+         }
++        std::thread::sleep(second);
+     }
+ }
+ 
+diff --git a/crates/shell/src/input.rs b/crates/shell/src/input.rs
+index 49d2a24..c7c2e9b 100644
+--- a/crates/shell/src/input.rs
++++ b/crates/shell/src/input.rs
+@@ -220,7 +220,9 @@ impl App {
+     pub fn point(&mut self, n: usize, at: Option<(f32, f32)>) {
+         let win = self.screens[n].input;
+         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).map(|(s, p)| (win, s, p));
+-        self.pointer = at.map(|(x, y)| (win, x, y));
++        let pointer = at.map(|(x, y)| (win, x, y));
++        if hit.is_some() && self.pointer != pointer { self.eco_timer(false); }
++        self.pointer = pointer;
+         let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
+         if hit == self.hover {
+             if let (true, Some((x, _))) = (over_apps, at) {
+@@ -802,7 +804,7 @@ impl App {
+     /// An action started from the keyboard happens on the open panel.
+     pub fn keyboard(&self) -> At {
+         let monitor = self.shown.panel.as_ref().map_or(self.st.monitor, |p| p.monitor);
+-        let r = self.screens.iter().find(|s| s.m.id == monitor).and_then(|s| s.island(Island::Pill)).unwrap_or_default();
++        let r = self.screens.iter().find(|s| s.m.id == monitor).and_then(|s| s.island(Island::Pill).or_else(|| s.island(Island::Apps))).unwrap_or_default();
+         At { monitor, slot: Slot::Pop, from: r, x: r.cx(), y: r.y }
+     }
+     /// The surface that has the keyboard.
+@@ -967,14 +969,9 @@ impl App {
+             }
+         };
+         match k {
+-            Key::Win => {
+-                if self.shown.panel.is_some() && !self.soft && self.panel() != Some(&What::Start) {
+-                    self.close(true)
+-                } else {
+-                    toggle(self, What::Start)
+-                }
+-            }
+-            Key::Search => toggle(self, What::Start),
++            Key::Win | Key::Search => toggle(self, What::Start),
++            Key::Explorer => self.act(Act::Tool(crate::rustshell::Tool::Explorer), self.keyboard()),
++            Key::TaskManager => self.act(Act::Tool(crate::rustshell::Tool::Tasks), self.keyboard()),
+             Key::Clips => toggle(self, What::Clips),
+             Key::Quick => toggle(self, What::Quick(Quick::Main)),
+             Key::Tray => {
+diff --git a/crates/shell/src/jobs.rs b/crates/shell/src/jobs.rs
+index 89a7462..1b3449a 100644
+--- a/crates/shell/src/jobs.rs
++++ b/crates/shell/src/jobs.rs
+@@ -283,14 +283,21 @@ pub fn files(link: &Link, query: String) {
+         const MAX: usize = 8;
+         // Something else may be typed in the meantime.
+         let current = || QUERY.load(SeqCst) == turn;
+-        let mut hits = os::files::search(&query, MAX).unwrap_or_default();
++        let mut hits = crate::rustshell::indexed(&query, MAX);
++        if hits.is_empty() && current() {
++            hits = crate::rustshell::nearby(&query, MAX, &current);
++        }
++        if !current() { return; }
++        if !hits.is_empty() { link.send(Msg::Files(query.clone(), hits.clone())); }
++        if hits.len() == MAX { return; }
++        crate::rustshell::merge(&mut hits, os::files::search(&query, MAX).unwrap_or_default(), MAX);
+         if current() {
+             link.send(Msg::Files(query.clone(), hits.clone()));
+         }
+         if hits.len() < MAX && current() {
+             let more = os::files::elsewhere(&query, MAX - hits.len());
+             if !more.is_empty() && current() {
+-                hits.extend(more);
++                crate::rustshell::merge(&mut hits, more, MAX);
+                 link.send(Msg::Files(query, hits));
+             }
+         }
+@@ -306,7 +313,7 @@ pub fn weather(link: &Link, t: &Town) {
+     thread("weather", move || link.send(Msg::Weather(os::web::get(&url).ok().and_then(|j| feeds::weather(&j)))));
+ }
+ pub fn towns(link: &Link, name: &str) {
+-    let lang = if smooth_core::i18n::polish() { "pl" } else { "en" };
++    let lang = if smooth_core::i18n::polish() { "pl" } else if smooth_core::i18n::russian() { "ru" } else { "en" };
+     let url = format!("https://geocoding-api.open-meteo.com/v1/search?count=6&language={lang}&name={}", smooth_core::search::encode(name));
+     let link = link.clone();
+     thread("towns", move || link.send(Msg::Towns(os::web::get(&url).map(|j| feeds::towns(&j)).unwrap_or_default())));
+diff --git a/crates/shell/src/layout.rs b/crates/shell/src/layout.rs
+index 5130bfd..0b26fb8 100644
+--- a/crates/shell/src/layout.rs
++++ b/crates/shell/src/layout.rs
+@@ -21,6 +21,10 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
+     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
+     // Keep the user's position in the order even when all favourite apps are closed.
+     items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
++    // Hide only the idle greeting. Notifications and expanded panels still need this slot.
++    if !st.cfg.general.greeting && st.pill() == crate::state::Pill::Idle && !matches!(grown, Some((Island::Pill, _))) {
++        items.retain(|i| i.kind != Island::Pill);
++    }
+     // The apps take what the others leave.
+     let n = st.tasks_on(ctx.monitor).len();
+     loop {
+@@ -32,7 +36,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
+         }
+         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
+         let far = |i: &Item<Island>| order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid);
+-        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break };
++        let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| (i.kind != Island::Desktop, far(i))).map(|i| i.kind) else { break };
+         items.retain(|i| i.kind != out);
+     }
+     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
+@@ -133,12 +137,29 @@ mod tests {
+         assert!(width > 42.0 && width <= ctx.w * 0.2);
+     }
+ 
++    #[test]
++    fn idle_greeting_releases_space_without_hiding_alerts() {
++        let sh = shared();
++        let (mut ctx, mut st) = screen(1920.0, 1080.0);
++        let row = islands(&st, &sh, &mut ctx, None);
++        assert!(row.iter().all(|i| i.0 != Island::Pill));
++        assert!(row.windows(2).all(|p| (p[1].1.x - p[0].1.right() - GAP).abs() <= 1.0));
++        let shown = |st: &State, grown| islands(st, &sh, &mut ctx.clone(), grown).iter().any(|i| i.0 == Island::Pill);
++        assert!(shown(&st, Some((Island::Pill, (456.0, 700.0)))));
++        st.cfg.general.greeting = true;
++        assert!(shown(&st, None));
++        st.cfg.general.greeting = false;
++        st.volume_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
++        assert!(shown(&st, None));
++    }
++
+     #[test]
+     fn neighbours_make_room_for_an_open_panel() {
+         let sh = shared();
+         for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1366.0, 768.0), (1080.0, 1920.0)] {
+             for grown in [None, Some((Island::Pill, (456.0, 700.0))), Some((Island::Status, (384.0, 500.0)))] {
+-                let (mut ctx, st) = screen(w, h);
++                let (mut ctx, mut st) = screen(w, h);
++                st.cfg.general.greeting = true;
+                 let v = islands(&st, &sh, &mut ctx, grown);
+                 assert!(v.iter().any(|i| i.0 == Island::Pill));
+                 if let Some((i, s)) = grown {
+@@ -191,6 +212,7 @@ mod tests {
+         let sh = shared();
+         let mut st = screen(0.0, 0.0).1;
+         st.cfg.bar.order = Island::ALL.to_vec();
++        st.cfg.general.greeting = true;
+         for w in [1920.0, 1366.0, 1080.0, 800.0] {
+             let mut ctx = screen(w, 900.0).0;
+             let v = islands(&st, &sh, &mut ctx, None);
+diff --git a/crates/shell/src/main.rs b/crates/shell/src/main.rs
+index 1c9514d..1077b2e 100644
+--- a/crates/shell/src/main.rs
++++ b/crates/shell/src/main.rs
+@@ -1,4 +1,5 @@
+ #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
++mod rustshell;
+ mod acts;
+ mod app;
+ mod clips;
+@@ -27,22 +28,34 @@ use std::time::{Duration, Instant};
+ use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+ use windows::Win32::UI::HiDpi::*;
+ 
+-const HELP: &str = "smooth [option]
+-  (nothing)     start, or open the settings of the running copy
++const HELP: &str = "RustShell [option]
++  (nothing)     apply the saved Start, taskbar and Alt+Tab choices
++  --files [path] open the file manager
++  --tasks       open the task manager
++  --restore     close RustShell and restore the Windows taskbar
+   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
+   --quit        end the running copy
+-  --restore     bring the Windows taskbar back
+-  --install     copy to your programs, with a shortcut
+-  --uninstall   remove that copy
+   --version";
+ 
+ /// How long to wait for Explorer where there is nothing else to do.
+ const PATIENCE: Duration = Duration::from_secs(2);
+ 
+ fn main() {
+-    let args: Vec<String> = std::env::args().skip(1).collect();
++    // Each role owns its own Win32 event loop. Dispatch before taking the shell mutex.
++    let args: Vec<String> = winrust_common::launch::args().skip(1).collect();
++    if let Some(first) = args.first() {
++        match first.as_str() {
++            "--tasks" | "--real-taskmgr" => return rtaskmgr_win32::run(),
++            "--files" | "--bin" | "--new-window" => return rust_explorer::run(),
++            s if std::path::Path::new(s).is_absolute() || s.starts_with("/select,") => return rust_explorer::run(),
++            _ => {}
++        }
++    }
+     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
+     let first = arg(0);
++    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
++        std::process::exit(2);
++    }
+     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
+         // A program without a console can still write to the one it was started from.
+         let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+@@ -54,7 +67,7 @@ fn main() {
+         }
+     };
+     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+-    smooth_core::i18n::set_polish(util::system_look().polish);
++    smooth_core::i18n::set_language(util::system_language());
+     match first {
+         "" | "--try" => run(first == "--try"),
+         "--render" => {
+@@ -67,17 +80,22 @@ fn main() {
+         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
+         taskbar::PLACE => taskbar::place(&args[1..]),
+         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
+-        "--restore" => taskbar::restore(),
+-        "--quit" => {
++        "--quit" | "--restore" => {
+             // Come back only when it is gone, so that whatever follows can start a new one.
+             if let Some(pid) = win::call(win::Call::Quit) {
+-                guard::ended(pid, Duration::from_secs(10));
++                if !guard::ended(pid, Duration::from_secs(8)) && first == "--quit" {
++                    std::process::exit(1);
++                }
++            }
++            if first == "--restore" {
++                taskbar::restore();
++                if taskbar::hidden() || win::there() { std::process::exit(1); }
+             }
+         }
+         "--install" => end(install::install()),
+         "--uninstall" => end(install::uninstall()),
+         "--claude-statusline" => install::claude_line(),
+-        "--version" => println!("{} {}", smooth_core::APP, env!("CARGO_PKG_VERSION")),
++        "--version" => println!("RustShell {}", env!("CARGO_PKG_VERSION")),
+         "--help" | "-h" | "/?" => println!("{HELP}"),
+         other => {
+             eprintln!("unknown option: {other}\n{HELP}");
+@@ -98,12 +116,10 @@ fn run(trial: bool) {
+     }
+     let var = |k: &str| std::env::var(k).ok();
+     let screens = var("SMOOTH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
++    if taskbar::hidden() { taskbar::give_back(PATIENCE); }
++    // Never hide Explorer until a second process has a handle to this one.
++    let trial = trial || screens != 0 || taskbar::hidden() || !guard::start();
+     let how = app::Run { trial, hands_off: var("SMOOTH_TEST").is_some(), screens };
+-    if !trial {
+-        // A copy that did not end properly may have left the taskbar hidden.
+-        taskbar::give_back(PATIENCE);
+-        guard::start();
+-    }
+     let before = std::panic::take_hook();
+     std::panic::set_hook(Box::new(move |p| {
+         let text = format!("{} {}\n{p}\n{}\n", smooth_core::APP, env!("CARGO_PKG_VERSION"), std::backtrace::Backtrace::force_capture());
+@@ -113,12 +129,12 @@ fn run(trial: bool) {
+     match std::panic::catch_unwind(|| app::start(how)) {
+         Ok(Ok(())) => {}
+         Ok(Err(e)) => {
+-            taskbar::give_back(PATIENCE);
++            if !trial { taskbar::give_back(PATIENCE); }
+             install::failed(&e);
+             std::process::exit(1);
+         }
+         Err(_) => {
+-            taskbar::give_back(PATIENCE);
++            if !trial { taskbar::give_back(PATIENCE); }
+             std::process::exit(guard::PANIC as i32);
+         }
+     }
+diff --git a/crates/shell/src/overlay.rs b/crates/shell/src/overlay.rs
+index 0d2beef..0f37550 100644
+--- a/crates/shell/src/overlay.rs
++++ b/crates/shell/src/overlay.rs
+@@ -46,7 +46,7 @@ pub struct Cargo {
+ 
+ /// Which island a panel grows out of, if it does.
+ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
+-    if st.cfg.bar.floating_panels {
++    if st.cfg.bar.floating_panels || *w == What::Start {
+         None
+     } else {
+         panel_owner(w)
+@@ -56,7 +56,8 @@ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
+ /// The island that normally expands, even when the panel is set to float.
+ pub fn panel_owner(w: &What) -> Option<Island> {
+     match w {
+-        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
++        What::Start => Some(Island::Apps),
++        What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
+         What::Quick(_) => Some(Island::Status),
+         _ => None,
+     }
+@@ -383,6 +384,15 @@ impl Overlay {
+         // What floats: at most one popover, one sheet, one menu, one tooltip.
+         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
+         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
++        // Re-anchor Start after layout, including when a media card appears or disappears.
++        let mut panel = panel;
++        if let Some(p) = panel.as_mut().filter(|p| p.what == What::Start) {
++            if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == Island::Apps) {
++                if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(b.act, Act::Toggle(What::Start))) {
++                    p.from = button.r.offset(bar.rect.x, bar.rect.y);
++                }
++            }
++        }
+         let rect_of = |p: &Panel| {
+             let s = views::size(st, &sh, cx.ctx, &p.what);
+             match &p.what {
+@@ -390,7 +400,7 @@ impl Overlay {
+                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
+                 // Magnified apps reach above the bar.
+                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
+-                w if st.cfg.bar.floating_panels && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
++                w if panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
+                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
+             }
+         };
+@@ -874,7 +884,9 @@ mod tests {
+         let mut st = State::new(Default::default(), look);
+         for floating in [false, true, false] {
+             st.cfg.bar.floating_panels = floating;
+-            for what in [What::Start, What::Home, What::Clips, What::Code, What::Shot, What::Update] {
++            assert_eq!(panel_owner(&What::Start), Some(Island::Apps));
++            assert_eq!(grows_from(&st, &What::Start), None);
++            for what in [What::Home, What::Clips, What::Code, What::Shot, What::Update] {
+                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Pill));
+             }
+             assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), (!floating).then_some(Island::Status));
+diff --git a/crates/shell/src/render.rs b/crates/shell/src/render.rs
+index e2f2d9f..0015d1a 100644
+--- a/crates/shell/src/render.rs
++++ b/crates/shell/src/render.rs
+@@ -35,7 +35,8 @@ pub fn run(args: &[String]) -> Result<()> {
+         let _queue = CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })?;
+         let has = |f: &str| args.iter().any(|a| a == f);
+         let val = |f: &str| args.iter().find_map(|a| a.strip_prefix(f)?.strip_prefix('='));
+-        smooth_core::i18n::set_polish(has("pl"));
++        use smooth_core::config::Lang;
++        smooth_core::i18n::set_language(if has("pl") { Lang::Pl } else if has("en") { Lang::En } else { Lang::Ru });
+         let gfx = Gfx::new()?;
+         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
+         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
+@@ -480,7 +481,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
+ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
+     let mut cfg = Config::default();
+     cfg.general.name = "Ada".into();
+-    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Ai, Island::Disk];
++    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Desktop, Island::Ai, Island::Disk];
+     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
+     cfg.feeds.github = "ada".into();
+     cfg.bar.hidden_apps = vec!["Hidden".into()];
+diff --git a/crates/shell/src/rustshell.rs b/crates/shell/src/rustshell.rs
+new file mode 100644
+index 0000000..746238c
+--- /dev/null
++++ b/crates/shell/src/rustshell.rs
+@@ -0,0 +1,236 @@
++//! RustShell preview. The timer only controls our own samplers.
++use crate::app::{App, Tick};
++use crate::state::{Act, Page, What};
++use crate::ui::{g, Kind, Ui};
++use crate::views::topic;
++use smooth_core::{config::Island, Rect};
++use smooth_platform::files::Hit;
++use std::{io, path::Path, process::Command, rc::Rc};
++
++#[derive(Clone, Copy)]
++pub enum Tool { Explorer, Tasks }
++
++impl Tool {
++    pub fn start(self, path: Option<&Path>) -> io::Result<()> {
++        let mut cmd = Command::new(std::env::current_exe()?);
++        match self {
++            Self::Explorer => {
++                cmd.arg("--files");
++                if let Some(p) = path {
++                    if !p.is_absolute() { return Err(io::ErrorKind::InvalidInput.into()); }
++                    cmd.arg(p);
++                } else if let Some(home) = std::env::var_os("USERPROFILE") {
++                    cmd.arg(home);
++                }
++            }
++            Self::Tasks => { cmd.arg("--tasks"); }
++        }
++        cmd.spawn().map(|_| ())
++    }
++}
++
++pub fn meter(i: Island) -> bool {
++    matches!(i, Island::Cpu | Island::Memory | Island::Disk | Island::Network)
++}
++
++#[derive(Default)]
++pub struct Eco {
++    pub asleep: bool,
++    pub polling: bool,
++    pub wave: bool,
++}
++
++impl Eco {
++    fn transition(&mut self, enabled: bool, expired: bool, busy: bool) -> bool {
++        let sleep = enabled && expired && !busy;
++        let changed = self.asleep != sleep;
++        self.asleep = sleep;
++        changed
++    }
++}
++
++impl App {
++    pub fn eco_timer(&mut self, expired: bool) {
++        let busy = self.panel().is_some_and(|p| !matches!(p, What::Widget(Island::RustShell)));
++        let enabled = self.st.cfg.general.auto_sleep;
++        if self.st.eco.transition(enabled, expired, busy) {
++            self.dirty = topic::ALL;
++            if !self.st.eco.asleep {
++                self.after(Tick::Limits, 0);
++            } else {
++                self.cancel(Tick::Limits);
++                self.cancel(Tick::Stats);
++            }
++        }
++        self.cancel(Tick::Eco);
++        if enabled && !self.st.eco.asleep {
++            self.after(Tick::Eco, self.st.cfg.general.sleep_seconds * 1000);
++        }
++    }
++}
++
++pub fn draw(ui: &mut Ui, mut a: Rect) {
++    let (st, c) = (ui.st, ui.c);
++    let cfg = &st.cfg.general;
++    let mut head = a.cut_top(30.0);
++    ui.icon_button(head.cut_right(30.0), g::CLOSE, "Закрыть", Act::Close);
++    ui.text("RustShell", head.cut_left(101.0), 21.0, 650, c.text);
++    ui.text(concat!(env!("CARGO_PKG_VERSION"), "  /  ТЕСТ"), head, 11.0, 600, c.dim);
++    a.cut_top(13.0);
++    let buttons = a.cut_top(40.0).columns(3, 7.0);
++    ui.button(buttons[0], Some(g::FOLDER), "Файлы", Kind::Normal, Act::Tool(Tool::Explorer));
++    ui.button(buttons[1], Some(g::APPS), "Пуск", Kind::Primary, Act::Open(What::Start));
++    ui.button(buttons[2], Some(g::CPU), "Процессы", Kind::Normal, Act::Tool(Tool::Tasks));
++    a.cut_top(14.0);
++    if st.preview {
++        let r = a.cut_top(48.0);
++        ui.card(r);
++        ui.center("Режим просмотра · управление у Windows", r, 13.0, 500, c.dim);
++    } else {
++        let card = a.cut_top(254.0);
++        ui.card(card);
++        let mut area = card.inset(0.0, 7.0);
++        for (glyph, name, key, on, set) in [
++            (g::APPS, "Меню «Пуск»", "Win", cfg.win_key, (|g: &mut smooth_core::config::General| g.win_key ^= true) as fn(&mut smooth_core::config::General)),
++            (g::WINDOW, "Скрыть панель Windows", "", cfg.replace_taskbar, |g| g.replace_taskbar ^= true),
++            (g::SPEED, "Переключение окон", "Alt + Tab", cfg.alt_tab, |g| g.alt_tab ^= true),
++            (g::FOLDER, "Проводник", "Win + E", cfg.win_e, |g| g.win_e ^= true),
++            (g::CPU, "Диспетчер задач", "Ctrl+Shift+Esc", cfg.task_manager_key, |g| g.task_manager_key ^= true),
++            (g::HOME, "Приветствие", "", cfg.greeting, |g| g.greeting ^= true),
++        ] {
++            let r = area.cut_top(40.0);
++            let mut line = r.inset(14.0, 0.0);
++            ui.p.icon(glyph, line.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
++            line.cut_left(8.0);
++            line.cut_right(54.0);
++            if !key.is_empty() { ui.right(key, line.cut_right(94.0), 12.0, 500, c.dim); }
++            ui.text(name, line, 14.0, 600, c.text);
++            ui.toggle(r, 14.0, 12.0, on, name, Act::Set(Rc::new(move |c| set(&mut c.general))));
++        }
++    }
++    a.cut_top(14.0);
++    let card = a.cut_top(180.0);
++    ui.card(card);
++    let mut inner = card.inset(14.0, 10.0);
++    let mut row = inner.cut_top(31.0);
++    ui.toggle(row, 0.0, 12.0, cfg.auto_sleep, "Автоотключение",
++        Act::Set(Rc::new(|cfg| cfg.general.auto_sleep ^= true)));
++    ui.p.icon(g::LEAF, row.cut_left(20.0), 17.0, if cfg.auto_sleep { c.good } else { c.dim });
++    row.cut_left(8.0);
++    ui.text("Автоотключение", row, 16.0, 600, c.text);
++    let hint = if cfg.auto_sleep { "После простоя панели. Наведите мышь для запуска." }
++               else { "Приостановка фоновых замеров выключена." };
++    ui.text(hint, inner.cut_top(24.0), 12.0, 400, c.dim);
++    inner.cut_top(6.0);
++    for (r, (seconds, label)) in inner.cut_top(32.0).columns(3, 6.0).into_iter().zip([(10, "10 сек"), (30, "30 сек"), (120, "2 мин")]) {
++        let kind = if cfg.auto_sleep && cfg.sleep_seconds == seconds { Kind::Primary } else { Kind::Normal };
++        ui.button(r, None, label, kind, Act::Set(Rc::new(move |cfg| {
++            cfg.general.sleep_seconds = seconds;
++            cfg.general.auto_sleep = true;
++        })));
++    }
++    inner.cut_top(10.0);
++    for (label, active) in [("Системные показатели", st.eco.polling), ("Звуковая волна", st.eco.wave)] {
++        let mut r = inner.cut_top(26.0);
++        let text = if st.eco.asleep { "Пауза" } else if active { "В работе" } else { "Ожидание" };
++        let color = if active && !st.eco.asleep { c.good } else { c.dim };
++        ui.right(text, r.cut_right(83.0), 12.5, 600, color);
++        ui.text(label, r, 13.0, 400, c.text);
++    }
++    a.cut_top(14.0);
++    let [left, right] = a.cut_top(36.0).columns(2, 8.0).try_into().unwrap();
++    ui.button(left, Some(g::SETTINGS), "Настройки", Kind::Quiet, Act::Open(What::Settings(Page::General)));
++    ui.button(right, Some(g::POWER), "Выйти из RustShell", Kind::Quiet, Act::Quit);
++}
++
++/// Only ask already-running WinRust indexes. Never install a service or invoke a shell.
++pub fn indexed(query: &str, max: usize) -> Vec<Hit> {
++    if query.trim().is_empty() || query.len() > winrust_common::search::REQUEST_MAX || query.chars().any(char::is_control) {
++        return Vec::new();
++    }
++    winrust_common::search::ask_all(query).into_iter().filter_map(|path| {
++        let p = Path::new(&path);
++        if !matches!(p.components().next(), Some(std::path::Component::Prefix(x)) if matches!(x.kind(), std::path::Prefix::Disk(_))) || !p.is_absolute() {
++            return None;
++        }
++        let name = p.file_name()?.to_str()?.to_owned();
++        let folder = p.metadata().ok()?.is_dir();
++        Some(Hit { name, folder, path })
++    }).take(max).collect()
++}
++
++/// A bounded fallback for PCs without either index. No recursive scan, file content or cache.
++pub fn nearby(query: &str, max: usize, current: &dyn Fn() -> bool) -> Vec<Hit> {
++    let Some(home) = std::env::var_os("USERPROFILE") else { return vec![] };
++    let roots = ["Desktop", "Downloads", "Documents"].map(|name| Path::new(&home).join(name));
++    names(&roots, query, max, current)
++}
++
++fn names(roots: &[std::path::PathBuf], query: &str, max: usize, current: &dyn Fn() -> bool) -> Vec<Hit> {
++    use winrust_common::search;
++    let rules = search::excludes();
++    let words: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
++    if words.is_empty() { return vec![]; }
++    let mut paths = Vec::new();
++    for dir in roots {
++        if !current() { return vec![]; }
++        let Ok(entries) = dir.read_dir() else { continue };
++        for item in entries.take(1024).flatten() {
++            if !current() { return vec![]; }
++            let name = item.file_name().to_string_lossy().to_lowercase();
++            if !words.iter().all(|w| name.contains(w)) { continue; }
++            let path = item.path().to_string_lossy().into_owned();
++            if !search::hidden(&rules, &path) { paths.push(path); }
++        }
++    }
++    search::sort_paths(&mut paths, query);
++    paths.into_iter().take(max).filter_map(|path| {
++        let p = Path::new(&path);
++        let name = p.file_name()?.to_str()?.to_owned();
++        Some(Hit { name, folder: p.is_dir(), path })
++    }).collect()
++}
++
++pub fn merge(hits: &mut Vec<Hit>, extra: Vec<Hit>, max: usize) {
++    for h in extra {
++        if hits.len() >= max { break; }
++        if !hits.iter().any(|old| old.path.eq_ignore_ascii_case(&h.path)) { hits.push(h); }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn idle_and_resume() {
++        let mut e = Eco::default();
++        assert!(!e.transition(true, true, true));
++        assert!(e.transition(true, true, false) && e.asleep);
++        assert!(!e.transition(true, true, false));
++        assert!(e.transition(true, false, false) && !e.asleep);
++        assert!(e.transition(true, true, false));
++        assert!(e.transition(false, true, false) && !e.asleep);
++    }
++    #[test]
++    fn local_search_handles_spaces_and_cyrillic() {
++        let dir = std::env::temp_dir().join(format!("RustShell-{}", std::process::id()));
++        std::fs::create_dir(&dir).unwrap();
++        let file = dir.join("Привет мир.txt");
++        std::fs::write(&file, "").unwrap();
++        let roots = [dir.clone()];
++        let results = names(&roots, "мир ПРИ", 8, &|| true);
++        let cancelled = names(&roots, "мир", 8, &|| false);
++        std::fs::remove_file(file).unwrap();
++        std::fs::remove_dir(dir).unwrap();
++        assert_eq!(results[0].name, "Привет мир.txt");
++        assert!(cancelled.is_empty());
++    }
++    #[test]
++    fn results_are_unique_and_bounded() {
++        let hit = |s: &str| Hit { name: s.into(), path: s.into(), folder: false };
++        let mut hits = vec![hit("A")];
++        merge(&mut hits, vec![hit("a"), hit("b"), hit("c")], 2);
++        assert_eq!(hits, [hit("A"), hit("b")]);
++        assert!(indexed("\u{2}folder", 3).is_empty());
++    }
++}
+diff --git a/crates/shell/src/search.rs b/crates/shell/src/search.rs
+index 7c1c1cf..ee595d5 100644
+--- a/crates/shell/src/search.rs
++++ b/crates/shell/src/search.rs
+@@ -106,7 +106,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
+         v.push(hit(&s, q, IconRef::Glyph(g::CALC), tr("Result"), Act::Copy(s.replace(' ', "")), 1000));
+     }
+     let words: Vec<&str> = q.split_whitespace().collect();
+-    if words.len() > 1 && ["timer", "minutnik"].contains(&words[0].to_lowercase().as_str()) {
++    if words.len() > 1 && ["timer", "minutnik", "таймер"].contains(&words[0].to_lowercase().as_str()) {
+         if let Some(s) = quickadd::duration(&words[1..].join(" ")) {
+             v.push(hit(&format!("{} {}", tr("Timer"), smooth_core::date::exact(s)), "", IconRef::Glyph(g::TIMER), tr("Command"), Act::Timer(s), 990));
+         }
+diff --git a/crates/shell/src/state.rs b/crates/shell/src/state.rs
+index 4408018..2078cc6 100644
+--- a/crates/shell/src/state.rs
++++ b/crates/shell/src/state.rs
+@@ -141,6 +141,8 @@ pub type Change = Rc<dyn Fn(&mut Config)>;
+ /// What happens when something is clicked.
+ #[derive(Clone)]
+ pub enum Act {
++    ToggleDesktop,
++    Tool(crate::rustshell::Tool),
+     None,
+     Open(What),
+     Toggle(What),
+@@ -214,12 +216,9 @@ pub enum Act {
+     Set(Change),
+     Autostart(bool),
+     ClaudeSetup,
+-    /// Ask for a new version now.
+-    LookForUpdate,
+     Update,
+     ColorPicker,
+     Quit,
+-    RestartExplorer,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq)]
+@@ -334,6 +333,8 @@ pub enum Pill {
+ 
+ pub struct State {
+     pub cfg: Config,
++    pub eco: crate::rustshell::Eco,
++    pub preview: bool,
+     pub look: os::util::SystemLook,
+     pub pal: Palette,
+     /// Taken from the wallpaper.
+@@ -430,6 +431,8 @@ impl State {
+         State {
+             pal: Palette::new(true, accent, cfg.look.tint),
+             cfg,
++            eco: Default::default(),
++            preview: false,
+             look,
+             accent,
+             now,
+diff --git a/crates/shell/src/ui.rs b/crates/shell/src/ui.rs
+index ac4946e..b81bbc0 100644
+--- a/crates/shell/src/ui.rs
++++ b/crates/shell/src/ui.rs
+@@ -413,5 +413,6 @@ pub fn bytes(n: u64) -> String {
+         _ => (n / 1024.0, "KB"),
+     };
+     let s = if v >= 100.0 || u == "KB" { format!("{v:.0}") } else { format!("{v:.1}") };
+-    format!("{} {u}", if smooth_core::i18n::polish() { s.replace('.', ",") } else { s })
++    let u = if smooth_core::i18n::russian() { match u { "TB" => "ТБ", "GB" => "ГБ", "MB" => "МБ", _ => "КБ" } } else { u };
++    format!("{} {u}", if smooth_core::i18n::russian() || smooth_core::i18n::polish() { s.replace('.', ",") } else { s })
+ }
+diff --git a/crates/shell/src/views/bar.rs b/crates/shell/src/views/bar.rs
+index 5c7434e..ed26a70 100644
+--- a/crates/shell/src/views/bar.rs
++++ b/crates/shell/src/views/bar.rs
+@@ -76,7 +76,19 @@ pub fn draw(ui: &mut Ui, i: Island) {
+         s.detail = detail(st, i);
+         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
+         // Without words on it, it says them when pointed at.
+-        s.tip = (i == Island::Ai && st.cfg.ai.detail == Detail::Rings).then(|| s.detail.clone());
++        s.tip = if i == Island::Desktop {
++            s.detail = "Win+D".into();
++            Some(tr("Show desktop or restore windows · Win+D").into())
++        } else {
++            (i == Island::Ai && st.cfg.ai.detail == Detail::Rings).then(|| s.detail.clone())
++        };
++    }
++    if st.eco.asleep && crate::rustshell::meter(i) {
++        let mut r = ui.p.area().inset(11.0, 0.0);
++        let glyph = match i { Island::Cpu => g::CPU, Island::Memory => g::MEMORY, Island::Disk => g::DISK, _ => g::NETWORK };
++        ui.p.icon(glyph, r.cut_left(18.0), 15.0, c.dim);
++        ui.center("Пауза", r, 12.0, 500, c.dim);
++        return;
+     }
+     island(&mut Flow { ui: Some(ui), sh, c, x: 0.0, h }, st, ctx, i);
+ }
+@@ -127,6 +139,8 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
+             Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
+             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
+         }),
++        Island::RustShell => w("RustShell"),
++        Island::Desktop => Some((tr("Show desktop").into(), Act::ToggleDesktop)),
+         Island::Memory => w("Memory"),
+         Island::Cpu => w("Processor"),
+         Island::Disk => w("Disks"),
+@@ -174,7 +188,7 @@ pub fn limit(ai: &Ai, used: f32) -> String {
+     }
+ }
+ pub fn speed(v: f64) -> String {
+-    format!("{}/s", bytes(v as u64))
++    format!("{}/{}", bytes(v as u64), if smooth_core::i18n::russian() { "с" } else { "s" })
+ }
+ 
+ fn gauge(f: &mut Flow, v: f32, glyph: char) {
+@@ -313,10 +327,24 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
+             f.gap(6.0);
+             return;
+         }
++        Island::Desktop => {
++            f.add(H, |ui, r| {
++                let screen = r.center(16.0, 11.0).offset(0.0, -1.5);
++                ui.p.stroke(screen, 2.0, 1.5, c.text);
++                ui.p.fill(rect(screen.cx() - 0.75, screen.bottom(), 1.5, 3.0), 0.5, c.text);
++                ui.p.fill(rect(screen.cx() - 4.0, screen.bottom() + 2.5, 8.0, 1.5), 0.75, c.text);
++            });
++            return;
++        }
+         _ => {}
+     }
+     f.gap(10.0);
+     match i {
++        Island::RustShell => {
++            f.icon(if st.eco.asleep { g::MOON } else { g::LEAF }, 16.0, if st.cfg.general.auto_sleep { c.good } else { c.dim });
++            f.gap(7.0);
++            f.text("RustShell", 13.0, 600, c.text);
++        }
+         Island::Memory => {
+             let s = &st.stats;
+             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
+@@ -457,7 +485,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
+     f.add(SLOT, |ui, r| {
+         let a = r.center(36.0, 32.0);
+         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
+-        let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
++        let s = ui.spot(a, "Пуск", 11.0, Act::Toggle(What::Start));
+         s.alt = Act::Open(What::Menu(Menu::Power));
+         s.pic = Some(START.into());
+     });
+@@ -721,7 +749,7 @@ fn pill(f: &mut Flow, st: &State) {
+             let w = f.sh.measure(&e.title, 13.0, 600, None).0.min(210.0).ceil() + 1.0;
+             f.add(w, |ui, r| ui.text(&e.title, r, 13.0, 600, c.text));
+             f.gap(8.0);
+-            f.text(&if min > 0 { format!("{} {min} min", tr("in")) } else { tr("now").to_string() }, 12.5, 400, c.dim);
++            f.text(&if min > 0 { format!("{} {min} {}", tr("in"), if smooth_core::i18n::russian() { "мин" } else { "min" }) } else { tr("now").to_string() }, 12.5, 400, c.dim);
+             f.gap(18.0);
+         }
+     }
+diff --git a/crates/shell/src/views/home.rs b/crates/shell/src/views/home.rs
+index 06b0b5a..35e5a26 100644
+--- a/crates/shell/src/views/home.rs
++++ b/crates/shell/src/views/home.rs
+@@ -75,8 +75,13 @@ pub fn draw(ui: &mut Ui) {
+     let w = ui.p.measure(&time, 30.0, 600) + 6.0;
+     ui.right(&time, head.cut_right(w), 30.0, 600, c.text);
+     head.cut_right(10.0);
+-    ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
+-    ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
++    let date = capital(&long_date(st.today()));
++    if st.cfg.general.greeting {
++        ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
++        ui.text(&date, rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
++    } else {
++        ui.text(&date, head, 16.0, 600, c.text);
++    }
+ 
+     if h.media && st.track.is_some() {
+         media(ui, a.cut_top(116.0));
+@@ -220,7 +225,8 @@ fn timer(ui: &mut Ui, r: Rect) {
+     ui.button(focus, Some(g::FOCUS), &format!("{} {m}", tr("Focus")), Kind::Primary, Act::Focus);
+     a.cut_right(8.0);
+     for n in [15, 5] {
+-        ui.button(a.cut_right(if n > 9 { 62.0 } else { 55.0 }), None, &format!("{n} min"), Kind::Normal, Act::Timer(n * 60)).label = format!("{} {n} min", tr("Timer"));
++        let unit = if smooth_core::i18n::russian() { "мин" } else { "min" };
++        ui.button(a.cut_right(if n > 9 { 66.0 } else { 58.0 }), None, &format!("{n} {unit}"), Kind::Normal, Act::Timer(n * 60)).label = format!("{} {n} {unit}", tr("Timer"));
+         a.cut_right(6.0);
+     }
+     ui.spot(a, tr("Set a timer"), 10.0, Act::Field(Field::Timer)).role = Role::Field;
+@@ -247,7 +253,9 @@ pub fn ago(st: &State, utc: i64) -> String {
+     let s = (super::bar::utc(st) - utc).max(0);
+     match s {
+         0..=59 => tr("now").into(),
++        60..=3599 if smooth_core::i18n::russian() => format!("{} мин", s / 60),
+         60..=3599 => format!("{} min", s / 60),
++        3600..=86399 if smooth_core::i18n::russian() => format!("{} ч", s / 3600),
+         3600..=86399 => format!("{} h", s / 3600),
+         _ => smooth_core::i18n::plural((s / 86400) as u64, "day", "days", ["dzień", "dni", "dni"]),
+     }
+diff --git a/crates/shell/src/views/menu.rs b/crates/shell/src/views/menu.rs
+index b57b650..79a5dfe 100644
+--- a/crates/shell/src/views/menu.rs
++++ b/crates/shell/src/views/menu.rs
+@@ -93,8 +93,8 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
+                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
+                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),
+                 None,
+-                i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
+-                i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
++                i(g::SPEED, tr("Task Manager"), Act::Tool(crate::rustshell::Tool::Tasks)),
++                i(g::FOLDER, "Проводник", Act::Tool(crate::rustshell::Tool::Explorer)),
+                 None,
+                 i(g::CLOSE, tr("Quit"), Act::Quit),
+             ]);
+diff --git a/crates/shell/src/views/mod.rs b/crates/shell/src/views/mod.rs
+index 4ea000a..facb3ad 100644
+--- a/crates/shell/src/views/mod.rs
++++ b/crates/shell/src/views/mod.rs
+@@ -73,8 +73,10 @@ pub fn topics(w: &What) -> u32 {
+     use smooth_core::config::Island as I;
+     use topic::*;
+     match w {
++        What::Island(I::RustShell) | What::Widget(I::RustShell) => VIEW | MEDIA | STATS,
+         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
+         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
++        What::Island(I::Desktop) => VIEW,
+         What::Island(I::Tray) => TRAY | ICONS,
+         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
+         What::Island(I::Memory | I::Cpu | I::Disk | I::Network) => STATS,
+diff --git a/crates/shell/src/views/settings.rs b/crates/shell/src/views/settings.rs
+index 0554776..e471541 100644
+--- a/crates/shell/src/views/settings.rs
++++ b/crates/shell/src/views/settings.rs
+@@ -4,9 +4,9 @@ use super::welcome::mark;
+ use crate::state::*;
+ use crate::ui::*;
+ use smooth_core::config::*;
+-use smooth_core::date::minutes;
++
+ use smooth_core::i18n::{plural, tr};
+-use smooth_core::release::Version;
++
+ use smooth_core::usage::seats;
+ use smooth_core::{rect, Rect};
+ use std::rc::Rc;
+@@ -41,7 +41,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
+     top.cut_left(8.0);
+     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
+     top.cut_left(10.0);
+-    ui.text(smooth_core::APP, top, 15.0, 600, c.text);
++    ui.text("RustShell", top, 15.0, 600, c.text);
+     nav.cut_top(6.0);
+     for x in Page::ALL {
+         let r = nav.cut_top(40.0).inset(0.0, 1.5);
+@@ -169,6 +169,8 @@ macro_rules! picks {
+ 
+ pub fn island_name(i: Island) -> &'static str {
+     match i {
++        Island::RustShell => "RustShell",
++        Island::Desktop => tr("Show desktop · Win+D"),
+         Island::Status => tr("Clock and status"),
+         Island::Tray => tr("Tray icons"),
+         Island::Pill => tr("Pill"),
+@@ -190,14 +192,15 @@ fn rows(l: &mut List, p: Page) {
+     match p {
+         Page::General => {
+             l.section(tr("Basics"));
+-            l.pick(tr("Language"), "", picks!(cfg.general.language, general.language; tr("Automatic") => Lang::Auto, "English" => Lang::En, "Polski" => Lang::Pl));
++            l.pick(tr("Language"), "", picks!(cfg.general.language, general.language; tr("Automatic") => Lang::Auto, "Русский" => Lang::Ru, "English" => Lang::En, "Polski" => Lang::Pl));
+             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
+             l.pick(tr("Size"), "", picks!(cfg.general.size, general.size; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
+-            l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 h" => Clock::H24, "12 h" => Clock::H12));
++            l.pick(tr("Clock"), "", picks!(cfg.general.clock, general.clock; tr("Automatic") => Clock::Auto, "24 ч" => Clock::H24, "12 ч" => Clock::H12));
+             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
++            l.toggle("Показывать приветствие", "", cfg.general.greeting, |c| c.general.greeting ^= true);
+             l.section("Windows");
+-            l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
+-            l.toggle(tr("Replace the taskbar"), tr("The Windows taskbar hides while this runs"), cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
++            l.note("Тестовая версия RustShell · автозапуск отключён");
++            l.note("Управление панелью задач, меню «Пуск» и Alt+Tab находится на плашке RustShell.");
+             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
+         }
+         Page::Look => {
+@@ -241,7 +244,8 @@ fn rows(l: &mut List, p: Page) {
+                 picks!(cfg.bar.hide, bar.hide; tr("Never") => Hide::Never, tr("When in the way") => Hide::Covered, tr("Always") => Hide::Always),
+             );
+             match cfg.bar.hide {
+-                Hide::Never => l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
++                Hide::Never if !st.preview && cfg.general.replace_taskbar => l.toggle("Оставлять место для панели", "Развёрнутые окна не перекрывают панель", cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
++                Hide::Never => l.note("RustShell отображается над окнами."),
+                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
+                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
+             }
+@@ -249,6 +253,10 @@ fn rows(l: &mut List, p: Page) {
+             l.note(tr("Drag islands along the bar to arrange them."));
+             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
+             for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
++                if i == Island::Desktop {
++                    l.toggle(island_name(i), "", cfg.bar.show_desktop, |c| c.bar.show_desktop ^= true);
++                    continue;
++                }
+                 let on = cfg.bar.order.contains(&i);
+                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
+             }
+@@ -301,7 +309,7 @@ fn rows(l: &mut List, p: Page) {
+             l.section(tr("Notifications"));
+             l.toggle(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, |c| c.alerts.do_not_disturb ^= true);
+             l.toggle(tr("Show in the pill"), "", cfg.alerts.in_pill, |c| c.alerts.in_pill ^= true);
+-            l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; "4 s" => 4, "6 s" => 6, "10 s" => 10, "20 s" => 20));
++            l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; "4 с" => 4, "6 с" => 6, "10 с" => 10, "20 с" => 20));
+             l.toggle(tr("Offer login codes"), tr("A code from a message is one click from the clipboard"), cfg.alerts.codes, |c| c.alerts.codes ^= true);
+             l.toggle(tr("Screenshots"), tr("They wait in the pill for a moment, to be dragged where you need them"), cfg.alerts.shots, |c| c.alerts.shots ^= true);
+             l.section("T3 Code");
+@@ -321,25 +329,11 @@ fn rows(l: &mut List, p: Page) {
+             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
+         }
+         Page::Keys => {
+-            l.section(tr("Taken over from Windows"));
+-            l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+B, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
+-            l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
+-            l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
+-            l.toggle(
+-                "Win+V",
+-                if cfg.feeds.clipboard { tr("What you copied, with pictures and a search") } else { tr("Needs “Remember what I copy”, under Privacy") },
+-                cfg.general.clips_key,
+-                |c| c.general.clips_key ^= true,
+-            );
+-            l.section(tr("All shortcuts"));
++            l.note("Win и Ctrl+Esc открывают «Пуск», Alt+Tab переключает окна. Измените назначение на плашке RustShell.");
+             for (k, t) in [
+-                ("Win", tr("Start and search")),
+-                ("Win + 1…9", tr("Open or switch to an app on the bar")),
+-                ("Win + Shift + 1…9", tr("New window of that app")),
+-                ("Win + A", tr("Quick settings")),
+-                ("Win + B", tr("Apps in the background")),
+-                ("Win + V", tr("What you copied")),
+-                ("Alt + Tab", tr("Switch windows")),
++                ("Win + D", tr("Show desktop")),
++                ("Win + E", "Проводник"),
++                ("Ctrl + Shift + Esc", tr("Task Manager")),
+                 ("Ctrl + ↵", tr("Open a result as administrator")),
+                 ("Esc", tr("Close")),
+             ] {
+@@ -442,23 +436,11 @@ fn rows(l: &mut List, p: Page) {
+             l.note(tr("There is no account and no tracking. Notes, codes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
+             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
+             l.section(tr("What goes online"));
+-            l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
++            l.note("Погода, календари и данные GitHub загружаются при включении этих функций. Веб-поиск открывается в браузере.");
+             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
+         }
+         Page::About => {
+-            l.section(smooth_core::APP);
+-            let u = &st.update;
+-            let title = format!("{} {}", tr("Version"), Version::own());
+-            let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
+-            match (&u.stage, u.newer()) {
+-                (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
+-                (_, Some(r)) => l.button(&title, &tr("Smooth {} is here").replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
+-                (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
+-                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
+-                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
+-                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+-            }
+-            l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
++            l.section(concat!("RustShell ", env!("CARGO_PKG_VERSION"), " · Тестовая версия"));
+             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
+             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
+         }
+diff --git a/crates/shell/src/views/start.rs b/crates/shell/src/views/start.rs
+index 9392ac0..86d9955 100644
+--- a/crates/shell/src/views/start.rs
++++ b/crates/shell/src/views/start.rs
+@@ -51,7 +51,7 @@ pub fn draw(ui: &mut Ui) {
+     let (st, c) = (ui.st, ui.c);
+     let mut a = ui.p.area().inset(PAD, PAD);
+     let top = a.cut_top(48.0);
+-    ui.field(top, Field::Search, tr("Search apps, files and the web"), Some(g::SEARCH), 15.0);
++    ui.field(top, Field::Search, "Поиск приложений, файлов и сайтов", Some(g::SEARCH), 15.0);
+     a.cut_top(12.0);
+     if searching(st) {
+         return results(ui, a);
+@@ -102,10 +102,10 @@ fn tile(ui: &mut Ui, r: Rect, id: &str) {
+ pub fn body(ui: &mut Ui) {
+     let (st, c) = (ui.st, ui.c);
+     let mut a = ui.p.area();
+-    ui.text(tr("Pinned"), a.cut_top(30.0).inset(6.0, 0.0), 13.0, 600, c.dim);
++    ui.text("Закреплённые", a.cut_top(30.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+     let pins = pinned(st);
+     if pins.is_empty() {
+-        ui.text(tr("Right-click an app to pin it here"), a.cut_top(TILE).inset(6.0, 0.0), 13.0, 400, c.faint);
++        ui.text("Нажмите правой кнопкой мыши на приложение, чтобы закрепить его здесь", a.cut_top(TILE).inset(6.0, 0.0), 13.0, 400, c.faint);
+     }
+     for row in pins.chunks(COLS) {
+         for (id, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
+@@ -113,7 +113,7 @@ pub fn body(ui: &mut Ui) {
+         }
+     }
+     if recent(st) > 0 {
+-        ui.text(tr("Recent"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
++        ui.text("Недавние", a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+         for row in st.recent[..recent(st)].chunks(2) {
+             for ((name, path), mut r) in row.iter().zip(a.cut_top(48.0).columns(2, 6.0)) {
+                 r = r.inset(2.0, 2.0);
+@@ -127,7 +127,7 @@ pub fn body(ui: &mut Ui) {
+     }
+     // The list takes a moment after the start.
+     if !listed(st).is_empty() {
+-        ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
++        ui.text("Все приложения", a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+     }
+     for row in listed(st).chunks(COLS) {
+         for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
+@@ -139,7 +139,7 @@ pub fn body(ui: &mut Ui) {
+ fn results(ui: &mut Ui, mut a: Rect) {
+     let (st, c) = (ui.st, ui.c);
+     let mut foot = a.cut_bottom(20.0);
+-    for (key, what) in [("Enter", tr("Open")), ("Ctrl + Enter", tr("As administrator")), ("↑ ↓", tr("Choose")), ("Esc", tr("Close"))] {
++    for (key, what) in [("Enter", "Открыть"), ("Ctrl + Enter", "От администратора"), ("↑ ↓", "Выбрать"), ("Esc", "Закрыть")] {
+         let w = ui.p.measure(key, 11.0, 600) + 12.0;
+         let k = foot.cut_left(w);
+         ui.p.fill(k, 6.0, c.track);
+@@ -152,7 +152,7 @@ fn results(ui: &mut Ui, mut a: Rect) {
+     let mut side = a.cut_right(a.w * 0.4);
+     a.cut_right(14.0);
+     if st.results.is_empty() {
+-        ui.empty(a, g::SEARCH, tr("Nothing found"), st.draft(Field::Search));
++        ui.empty(a, g::SEARCH, "Ничего не найдено", st.draft(Field::Search));
+         return;
+     }
+     for (i, h) in st.results.iter().take(ROWS).enumerate() {
+@@ -194,7 +194,7 @@ fn results(ui: &mut Ui, mut a: Rect) {
+     ui.center(&h.title, side.cut_top(24.0), 16.0, 600, c.text);
+     ui.center(if h.sub.is_empty() { h.kind } else { &h.sub }, side.cut_top(20.0), 12.0, 400, c.dim);
+     side.cut_top(12.0);
+-    ui.button(side.cut_top(36.0), None, tr("Open"), Kind::Primary, Act::Result(st.selected));
++    ui.button(side.cut_top(36.0), None, "Открыть", Kind::Primary, Act::Result(st.selected));
+     for (gl, l, act) in &h.more {
+         if side.h < LINE {
+             break;
+diff --git a/crates/shell/src/views/switcher.rs b/crates/shell/src/views/switcher.rs
+index 81b70ee..9bf20fb 100644
+--- a/crates/shell/src/views/switcher.rs
++++ b/crates/shell/src/views/switcher.rs
+@@ -1,7 +1,6 @@
+ //! Alt+Tab: live pictures of every window, numbered, filtered by typing.
+ use crate::state::*;
+ use crate::ui::*;
+-use smooth_core::i18n::tr;
+ use smooth_core::rect;
+ 
+ const PAD: f32 = 16.0;
+@@ -43,7 +42,7 @@ pub fn draw(ui: &mut Ui) {
+         ui.edit(f, Field::Filter, "", 14.0);
+     }
+     if st.switch.is_empty() {
+-        return ui.empty(a, g::WINDOW, tr("No windows"), if st.draft(Field::Filter).is_empty() { "" } else { tr("Nothing matches") });
++        return ui.empty(a, g::WINDOW, "Нет открытых окон", if st.draft(Field::Filter).is_empty() { "" } else { "Совпадений нет" });
+     }
+     let (cols, w, h) = grid(st.switch.len(), ui.ctx);
+     let left = a.cx() - cols as f32 * w / 2.0;
+diff --git a/crates/shell/src/views/widgets.rs b/crates/shell/src/views/widgets.rs
+index 144b951..2d9cd2d 100644
+--- a/crates/shell/src/views/widgets.rs
++++ b/crates/shell/src/views/widgets.rs
+@@ -27,6 +27,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
+             (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys).min(max))
+         }
+         What::Widget(i) => match i {
++            Island::RustShell => (398.0, if st.preview { 430.0 } else { 636.0 }),
+             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
+             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
+             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
+@@ -68,6 +69,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
+         _ => return,
+     };
+     match i {
++        Island::RustShell => crate::rustshell::draw(ui, a),
+         Island::Memory => {
+             let s = &st.stats;
+             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };
+@@ -178,7 +180,7 @@ fn big(ui: &mut Ui, a: &mut Rect, v: f32, what: &str) {
+ fn share(v: f32) -> String {
+     let p = v * 100.0;
+     let s = if p < 9.95 { format!("{p:.1}%") } else { format!("{p:.0}%") };
+-    if smooth_core::i18n::polish() {
++    if smooth_core::i18n::russian() || smooth_core::i18n::polish() {
+         s.replace('.', ",")
+     } else {
+         s
+@@ -209,7 +211,7 @@ fn weather(ui: &mut Ui, mut a: Rect) {
+     ui.right(sky_name(w.sky), rect(h.x, h.y + 32.0, h.w, 18.0), 12.5, 400, c.dim);
+     a.cut_top(8.0);
+     let row = a.cut_top(24.0).columns(3, 4.0);
+-    for (r, (l, v)) in row.into_iter().zip([(tr("Feels like"), degrees(st, w.feels)), (tr("Wind"), format!("{:.0} km/h", w.wind)), (tr("Humidity"), format!("{:.0}%", w.humidity))]) {
++    for (r, (l, v)) in row.into_iter().zip([(tr("Feels like"), degrees(st, w.feels)), (tr("Wind"), format!("{:.0} {}", w.wind, if smooth_core::i18n::russian() { "км/ч" } else { "km/h" })), (tr("Humidity"), format!("{:.0}%", w.humidity))]) {
+         let lw = ui.p.measure(l, 12.0, 400) + 5.0;
+         ui.text(l, r, 12.0, 400, c.faint);
+         ui.text(&v, rect(r.x + lw, r.y, r.w - lw, r.h), 12.0, 600, c.dim);
+diff --git a/crates/shell/src/win.rs b/crates/shell/src/win.rs
+index 5e7697e..41247d8 100644
+--- a/crates/shell/src/win.rs
++++ b/crates/shell/src/win.rs
+@@ -110,7 +110,7 @@ pub fn text_cursor(on: bool) {
+ }
+ 
+ fn call_message() -> u32 {
+-    unsafe { RegisterWindowMessageW(w!("SmoothShellCall")) }
++    unsafe { RegisterWindowMessageW(w!("RustShellPreviewCall")) }
+ }
+ 
+ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+@@ -197,7 +197,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
+                 push(Ev::Ending);
+                 return LRESULT(1);
+             }
+-            WM_ENDSESSION if w.0 != 0 => smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2)),
++            WM_ENDSESSION if w.0 != 0 => push(Ev::Call(Call::Quit)),
+             WM_GETOBJECT => {
+                 if let Some(r) = crate::uia::answer(h, w, l) {
+                     return r;
+@@ -215,8 +215,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
+     }
+ }
+ 
+-pub const CLASS: PCWSTR = w!("SmoothShell");
+-const HOST: PCWSTR = w!("SmoothShellHost");
++pub const CLASS: PCWSTR = w!("RustShellPreview");
++const HOST: PCWSTR = w!("RustShellPreviewHost");
+ 
+ pub fn register() -> Result<()> {
+     unsafe {
