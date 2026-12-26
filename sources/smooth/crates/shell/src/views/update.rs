@@ -4,7 +4,7 @@ use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
 use smooth_core::i18n::tr;
-use smooth_core::release::{Note, Release, Version};
+use smooth_core::release::{Note, Release};
 use smooth_core::{rect, Rect};
 
 const W: f32 = 440.0;
@@ -55,13 +55,14 @@ pub fn draw(ui: &mut Ui) {
     head.cut_right(34.0);
     mark(ui, head.cut_left(40.0).center(38.0, 38.0));
     head.cut_left(14.0);
-    let own = Version::own();
+    let own = crate::update::own();
     let newer = u.newer().is_some();
     let shown = u.release.as_ref().map_or(own, |r| r.version);
-    ui.text(&format!("{} {shown}", smooth_core::APP), rect(head.x, head.y + 1.0, head.w, 25.0), 19.0, 600, c.text);
+    ui.text(&format!("RustShell {shown}"), rect(head.x, head.y + 1.0, head.w, 25.0), 19.0, 600, c.text);
     let sub = match (&u.stage, newer) {
-        (_, true) => tr("You have {}").replace("{}", &own.to_string()),
+        (_, true) => format!("Установлена версия {own}"),
         (Stage::Looking, _) => tr("Looking for a new version…").into(),
+        _ if u.release.is_none() => "Нет подходящего файла обновления".into(),
         _ => tr("This is the newest version").into(),
     };
     ui.text(&sub, rect(head.x, head.y + 26.0, head.w, 18.0), 12.5, 400, c.dim);

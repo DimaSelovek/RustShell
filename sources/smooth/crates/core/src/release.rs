@@ -4,9 +4,9 @@ use serde_json::Value;
 use std::fmt;
 
 /// Where releases come from.
-pub const REPO: &str = "fursonek/smooth";
+pub const REPO: &str = "DimaSelovek/RustShell";
 /// The file of a release that is the program.
-const FILE: &str = "smooth.exe";
+const FILE: &str = "RustShell.exe";
 /// Nothing this program has a reason to be bigger than.
 pub const LARGEST: u64 = 64 << 20;
 
@@ -50,14 +50,14 @@ pub struct Release {
     pub page: String,
 }
 
-/// The answer of `/repos/…/releases/latest`. A release that lacks anything needed to check the file is none.
+/// Parse one published RustShell release, including this project’s Preview channel.
 pub fn read(json: &str) -> Option<Release> {
     let v: Value = serde_json::from_str(json).ok()?;
     let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    if ["draft", "prerelease"].iter().any(|k| v.get(k).and_then(Value::as_bool).unwrap_or(false)) {
+    if v.get("draft").and_then(Value::as_bool) != Some(false) {
         return None;
     }
-    let file = v.get("assets")?.as_array()?.iter().find(|a| text(a, "name") == FILE)?;
+    let file = v.get("assets")?.as_array()?.iter().find(|a| text(a, "name") == FILE && text(a, "state") == "uploaded")?;
     let digest = text(file, "digest").to_lowercase();
     let r = Release {
         version: Version::parse(&text(&v, "tag_name"))?,
@@ -68,11 +68,19 @@ pub fn read(json: &str) -> Option<Release> {
         sum: digest.strip_prefix("sha256:")?.into(),
         page: text(&v, "html_url"),
     };
-    let ours = r.url.starts_with(&format!("https://github.com/{REPO}/releases/download/"))
-        && r.api.starts_with(&format!("https://api.github.com/repos/{REPO}/releases/assets/"))
-        && r.page.starts_with(&format!("https://github.com/{REPO}/releases/"));
+    let tag = text(&v, "tag_name");
+    let ours = r.url == format!("https://github.com/{REPO}/releases/download/{tag}/{FILE}")
+        && r.api.strip_prefix(&format!("https://api.github.com/repos/{REPO}/releases/assets/"))
+            .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+        && r.page == format!("https://github.com/{REPO}/releases/tag/{tag}");
     let whole = r.sum.len() == 64 && r.sum.bytes().all(|b| b.is_ascii_hexdigit()) && (1..=LARGEST).contains(&r.size);
     (ours && whole).then_some(r)
+}
+
+/// Releases are listed because Preview releases are excluded from GitHub's /latest.
+pub fn newest(json: &str) -> Option<Release> {
+    let list: Vec<Value> = serde_json::from_str(json).ok()?;
+    list.iter().filter_map(|v| read(&v.to_string())).max_by_key(|r| r.version)
 }
 
 /// The Markdown of a release as plain lines.
@@ -124,6 +132,8 @@ pub struct Memory {
     pub told: String,
     /// One that did not start and was taken back.
     pub failed: String,
+    /// A rolled-back build must not be automatically installed again.
+    pub auto_failed: String,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum News {
@@ -135,7 +145,7 @@ impl Memory {
     pub fn begin(&mut self, own: Version) -> Option<News> {
         let was = Version::parse(&std::mem::replace(&mut self.ran, own.to_string()));
         match std::mem::take(&mut self.failed) {
-            f if !f.is_empty() => Some(News::Failed(f)),
+            f if !f.is_empty() => { self.auto_failed = f.clone(); Some(News::Failed(f)) },
             _ => was.filter(|w| *w < own).map(|_| News::Updated),
         }
     }
@@ -153,18 +163,41 @@ impl Memory {
 mod tests {
     use super::*;
 
-    fn answer(change: impl Fn(&mut Value)) -> Option<Release> {
+    fn release_json(change: impl Fn(&mut Value)) -> Value {
         let mut v = serde_json::json!({
-            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/fursonek/smooth/releases/tag/v0.3.0",
+            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.0",
             "body": "## New\r\n\r\n- **Updates** from the [program](https://x.y/z) itself,\r\n  with `notes`\r\n* Second\r\n\r\nThanks!\r\n",
             "assets": [{
-                "name": "smooth.exe", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
-                "url": "https://api.github.com/repos/fursonek/smooth/releases/assets/1",
-                "browser_download_url": "https://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe",
+                "name": "RustShell.exe", "state": "uploaded", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
+                "url": "https://api.github.com/repos/DimaSelovek/RustShell/releases/assets/1",
+                "browser_download_url": "https://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell.exe",
             }],
         });
         change(&mut v);
-        read(&v.to_string())
+        v
+    }
+
+    fn answer(change: impl Fn(&mut Value)) -> Option<Release> {
+        read(&release_json(change).to_string())
+    }
+
+    #[test]
+    fn published_previews_are_sorted_and_invalid_assets_ignored() {
+        let version = |tag: &str| release_json(|v| {
+            v["tag_name"] = tag.into();
+            v["prerelease"] = true.into();
+            v["html_url"] = format!("https://github.com/{REPO}/releases/tag/{tag}").into();
+            v["assets"][0]["browser_download_url"] = format!("https://github.com/{REPO}/releases/download/{tag}/{FILE}").into();
+        });
+        let old = version("v0.3.4");
+        let new = version("v0.3.10");
+        let mut bad = version("v0.3.11");
+        bad["draft"] = true.into();
+        let mut zip_only = version("v0.4.0");
+        zip_only["assets"][0]["name"] = "RustShell-win64.zip".into();
+        let list = serde_json::json!([old, bad, new, zip_only]);
+        assert_eq!(newest(&list.to_string()).unwrap().version, Version(0, 3, 10));
+        assert!(newest("[]").is_none());
     }
 
     #[test]
@@ -187,13 +220,15 @@ mod tests {
     /// Whatever cannot be checked, or comes from somewhere else, is not offered.
     #[test]
     fn not_a_release() {
-        assert_eq!(answer(|v| v["prerelease"] = true.into()), None);
+        assert!(answer(|v| v["prerelease"] = true.into()).is_some());
+        assert_eq!(answer(|v| v["draft"] = true.into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["state"] = "new".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["name"] = "smooth-arm64.exe".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["digest"] = Value::Null), None);
         assert_eq!(answer(|v| v["assets"][0]["digest"] = "sha256:12".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["size"] = (1u64 << 40).into()), None);
         assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "https://github.com/fursonek/smooth-shell/releases/download/v0.3.0/smooth.exe".into()), None);
-        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe".into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell.exe".into()), None);
         assert_eq!(read(r#"{"message": "Not Found"}"#), None);
     }
     #[test]
@@ -212,6 +247,7 @@ mod tests {
         assert_eq!(m.begin(Version(0, 2, 0)), None);
         m.failed = "0.3.1".into();
         assert_eq!(m.begin(Version(0, 2, 0)), Some(News::Failed("0.3.1".into())));
+        assert_eq!(m.auto_failed, "0.3.1");
         assert_eq!(m.begin(Version(0, 2, 0)), None);
     }
 }

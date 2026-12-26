@@ -367,7 +367,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
 }
 
 fn new_version(newer: bool) -> Update {
-    let own = Version::own();
+    let own = crate::update::own();
     let item = |t: &str| Note::Item(t.into());
     let notes = vec![
         Note::Head("New".into()),

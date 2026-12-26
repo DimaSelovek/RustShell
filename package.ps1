@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 & .\build.ps1 -Offline:$Offline
-$name = 'RustShell-0.3.3'
+$name = 'RustShell-0.3.4'
 $output = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Force $output | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -36,5 +36,7 @@ $checksums = @(
         }
     }
 )
+Copy-Item -LiteralPath "$PSScriptRoot/$name/RustShell.exe" -Destination "$output/RustShell.exe" -Force
+$checksums += (Get-FileHash -LiteralPath "$output/RustShell.exe" -Algorithm SHA256).Hash.ToLowerInvariant() + "  RustShell.exe"
 $checksums | Set-Content "$output/SHA256SUMS.txt" -Encoding ascii
 $checksums

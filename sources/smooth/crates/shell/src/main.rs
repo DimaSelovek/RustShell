@@ -53,7 +53,7 @@ fn main() {
     }
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
-    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
+    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
         std::process::exit(2);
     }
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
@@ -89,6 +89,7 @@ fn main() {
             }
             if first == "--restore" {
                 taskbar::restore();
+                end(install::set_autostart(false));
                 if taskbar::hidden() || win::there() { std::process::exit(1); }
             }
         }

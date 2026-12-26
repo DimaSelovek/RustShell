@@ -155,6 +155,8 @@ pub struct General {
     pub welcomed: bool,
     /// Ask GitHub for new versions.
     pub updates: bool,
+    /// Automatic installation is an explicit opt-in on this PC.
+    pub auto_update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -314,6 +316,7 @@ impl Default for General {
             week_starts_monday: true,
             welcomed: true,
             updates: false,
+            auto_update: false,
         }
     }
 }
@@ -511,7 +514,7 @@ mod tests {
     #[test]
     fn preview_defaults_and_persistence() {
         let c = Config::parse("[general]\nsleep_seconds = 0");
-        assert!(c.general.auto_sleep && !c.general.updates && !c.feeds.clipboard);
+        assert!(c.general.auto_sleep && !c.general.updates && !c.general.auto_update && !c.feeds.clipboard);
         assert_eq!(c.general.sleep_seconds, 30);
         let c = Config::parse("[general]\nauto_sleep = false\nsleep_seconds = 120");
         let read = Config::parse(&toml::to_string_pretty(&c).unwrap());

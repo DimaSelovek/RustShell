@@ -14,7 +14,7 @@ use smooth_core::color::{Color, Palette};
 use smooth_core::config::{Agents, Config, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Theme};
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
-use smooth_core::release::{Memory, News, Version};
+use smooth_core::release::{Memory, News};
 use smooth_core::stash::StashKind;
 use smooth_core::store::{self, KeptTimer};
 use smooth_core::tray_menu::{self, Foreground, MenuFocus};
@@ -33,8 +33,6 @@ use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-// RustShell must not install or update itself as stock Smooth.
-const UPSTREAM_UPDATES: bool = false;
 
 /// Things that happen at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -662,9 +660,12 @@ impl App {
                 self.dirty |= topic::APPS | topic::PILL;
             }
             Tick::Update => {
-                if UPSTREAM_UPDATES && self.st.cfg.general.updates && !self.st.update.busy() {
-                    crate::update::look(&self.link);
-                    self.after(Tick::Update, LOOK);
+                if self.st.cfg.general.auto_update && !self.run.trial && !self.run.hands_off {
+                    if self.st.update.busy() || self.st.update.stage == Stage::Looking {
+                        self.after(Tick::Update, 60_000);
+                    } else {
+                        self.look_for_update();
+                    }
                 }
             }
             Tick::Clean if self.st.update.busy() => {}
@@ -1052,11 +1053,20 @@ impl App {
                 self.keep_timer();
                 self.quit();
             }
+            Msg::UpdateDeferred => {
+                self.st.update.stage = Stage::Rest;
+                self.dirty |= topic::UPDATE;
+                self.later(Tick::Update, 5 * 60_000);
+            }
             Msg::Updated(Err(e)) => {
                 if self.panel() != Some(&What::Update) {
                     self.say(tr("That did not work"), &e);
                 }
                 self.st.update.stage = Stage::Failed(e);
+                if let Some(r) = self.st.update.newer() {
+                    self.memory.auto_failed = r.version.to_string();
+                    let _ = store::save(&crate::update::memory_file(), &self.memory);
+                }
                 self.dirty |= topic::UPDATE;
             }
             Msg::Agents(now) => {
@@ -1602,7 +1612,7 @@ impl App {
                     _ => {}
                 }
             }
-            What::Update if self.st.update.release.is_none() => self.look_for_update(),
+            What::Update => self.look_for_update(),
             What::Widget(Island::Wallpaper) => jobs::wallpapers(&self.link),
             What::Widget(Island::Ai) => self.after(Tick::Limits, 0),
             What::Widget(Island::ScreenTime) => {
@@ -1879,22 +1889,25 @@ impl App {
                 self.st.timer = Some(Timer { total: t.total, ends: Instant::now() + left, paused: t.paused.then_some(left), focus: t.focus });
             }
         }
-        if !UPSTREAM_UPDATES { return; }
+        if self.run.trial || self.run.hands_off { return; }
+        crate::update::allow_auto(self.st.cfg.general.auto_update);
         let was = self.memory.clone();
-        let own = Version::own();
+        let own = crate::update::own();
         let news = self.memory.begin(own);
         if self.memory != was {
             crate::install::refresh();
             let _ = store::save(&crate::update::memory_file(), &self.memory);
         }
         // Whoever has just updated may ask at once what is new. Otherwise there is no hurry, and maybe no network yet.
-        self.after(Tick::Update, if news == Some(News::Updated) { 1000 } else { 40_000 });
+        if self.st.cfg.general.auto_update {
+            self.after(Tick::Update, if news == Some(News::Updated) { 1000 } else { 40_000 });
+        }
         // By then the old copy has seen that this one is well.
         self.after(Tick::Clean, 40_000);
         let own = own.to_string();
         match news {
-            Some(News::Updated) => self.say_update(&tr("Smooth is now {}").replace("{}", &own), tr("Click to see what is new")),
-            Some(News::Failed(v)) => self.say_update(&tr("Smooth {} did not start").replace("{}", &v), &tr("So this is {} again").replace("{}", &own)),
+            Some(News::Updated) => self.say_update(&format!("RustShell {own}"), "Обновление установлено"),
+            Some(News::Failed(v)) => self.say_update(&format!("RustShell {v} не запустился"), &format!("Восстановлена версия {own}")),
             None => {}
         }
     }
@@ -1907,12 +1920,26 @@ impl App {
         }
     }
     pub fn look_for_update(&mut self) {
-        if !UPSTREAM_UPDATES { return; }
-        if !self.st.update.busy() {
+        if self.run.trial || self.run.hands_off { return; }
+        if !self.st.update.busy() && self.st.update.stage != Stage::Looking {
             self.st.update.stage = Stage::Looking;
             self.dirty |= topic::UPDATE;
             crate::update::look(&self.link);
         }
+    }
+    fn try_auto_update(&mut self) -> bool {
+        if self.run.trial || self.run.hands_off || !self.st.cfg.general.auto_update
+            || self.game || self.quiet() || self.panel().is_some()
+            || self.st.update.busy() || self.st.update.stage == Stage::Looking
+            || !crate::update::idle() {
+            return false;
+        }
+        let Some(r) = self.st.update.newer().cloned() else { return false; };
+        if self.memory.auto_failed == r.version.to_string() { return false; }
+        self.st.update.stage = Stage::Fetching(0.0);
+        self.dirty |= topic::UPDATE;
+        crate::update::fetch(&self.link, r, false, true);
+        true
     }
     fn newest(&mut self, a: Answer) {
         let u = &mut self.st.update;
@@ -1923,15 +1950,23 @@ impl App {
         u.stage = Stage::Rest;
         match a {
             Answer::Newest(r) => (u.release, u.looked) = (Some(r), Some(util::local_now())),
-            Answer::Nothing => u.looked = Some(util::local_now()),
+            Answer::Nothing => {
+                u.release = None;
+                u.looked = Some(util::local_now());
+            }
             Answer::Silence => {
                 if asked {
                     u.stage = Stage::Failed(tr("GitHub does not answer").into());
                 }
-                self.later(Tick::Update, 30 * 60_000);
+                if self.st.cfg.general.auto_update { self.later(Tick::Update, 30 * 60_000); }
             }
         }
         self.dirty |= topic::UPDATE;
+        if self.st.cfg.general.auto_update {
+            let retry = self.st.update.newer().is_some_and(|r| self.memory.auto_failed != r.version.to_string());
+            self.after(Tick::Update, if retry { 5 * 60_000 } else { LOOK });
+            if self.try_auto_update() { return; }
+        }
         // Told once for each version, and not while somebody wants quiet. A later look tells it then.
         let Some(v) = self.st.update.newer().map(|r| r.version) else { return };
         let looking = asked || matches!(self.panel(), Some(What::Update));
@@ -1940,7 +1975,7 @@ impl App {
             if looking {
                 return;
             }
-            self.say_update(&tr("Smooth {} is here").replace("{}", &v.to_string()), tr("Click to see what is new"));
+            self.say_update(&format!("RustShell {v}"), "Доступно обновление");
         }
     }
     /// A timer goes on in the next copy.
@@ -2022,8 +2057,13 @@ impl App {
         if was.ai != now.ai {
             self.after(Tick::Limits, 0);
         }
-        if now.general.updates && !was.general.updates {
-            self.look_for_update();
+        if now.general.auto_update != was.general.auto_update {
+            crate::update::allow_auto(now.general.auto_update && !self.run.trial && !self.run.hands_off);
+            if now.general.auto_update {
+                self.look_for_update();
+            } else {
+                self.cancel(Tick::Update);
+            }
         }
         if was.feeds.github != now.feeds.github {
             self.st.github.clear();

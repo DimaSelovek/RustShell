@@ -32,7 +32,7 @@ if ($Test) {
     Invoke-Checked cargo (@('test')+$flags+$sm+@('--workspace','--no-fail-fast'))
     Invoke-Checked cargo (@('test')+$flags+$wr+@('--','--test-threads=1'))
 }
-$dest = "$PSScriptRoot\RustShell-0.3.3"
+$dest = "$PSScriptRoot\RustShell-0.3.4"
 New-Item -ItemType Directory -Force "$dest\licenses" | Out-Null
 Copy-Item sources\smooth\target\release\RustShell.exe "$dest\RustShell.exe"
 Copy-Item sources\WinRust\LICENSE-MIT,sources\WinRust\LICENSE-APACHE "$dest\licenses"

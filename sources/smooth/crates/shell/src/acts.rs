@@ -381,6 +381,7 @@ impl App {
             }
             Act::Set(f) => self.set(|c| f(c)),
             Act::Autostart(on) => {
+                if self.run.trial || self.run.hands_off { return; }
                 if let Err(e) = crate::install::set_autostart(on) {
                     self.say(tr("That did not work"), &e.message());
                 }
@@ -396,10 +397,11 @@ impl App {
                 self.dirty |= topic::VIEW | topic::LIMITS;
             }
             Act::Update => {
+                if self.run.trial || self.run.hands_off || self.game || smooth_platform::wins::game_running() { return; }
                 if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
                     self.st.update.stage = Stage::Fetching(0.0);
                     self.dirty |= topic::UPDATE;
-                    crate::update::fetch(&self.link, r, self.run.trial);
+                    crate::update::fetch(&self.link, r, false, false);
                 }
             }
             Act::ColorPicker => {

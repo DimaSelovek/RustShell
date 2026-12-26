@@ -199,7 +199,13 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
             l.toggle("Показывать приветствие", "", cfg.general.greeting, |c| c.general.greeting ^= true);
             l.section("Windows");
-            l.note("Тестовая версия RustShell · автозапуск отключён");
+            if !st.preview {
+                l.switch("Автозапуск", "Запуск RustShell при входе в Windows", st.autostart, Act::Autostart(!st.autostart));
+                l.toggle("Автообновление", "GitHub Releases · установка при простое", cfg.general.auto_update, |c| c.general.auto_update ^= true);
+                l.button("Обновления RustShell", "Проверка новых версий на GitHub", "Проверить", Act::Open(What::Update));
+            } else {
+                l.note("Автозапуск и обновления доступны в обычном режиме.");
+            }
             l.note("Управление панелью задач, меню «Пуск» и Alt+Tab находится на плашке RustShell.");
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
@@ -441,6 +447,7 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::About => {
             l.section(concat!("RustShell ", env!("CARGO_PKG_VERSION"), " · Тестовая версия"));
+            if !st.preview { l.button("Обновления", "GitHub Releases", "Проверить", Act::Open(What::Update)); }
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }

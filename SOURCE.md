@@ -1,8 +1,8 @@
-# RustShell 0.3.3 Preview
+# RustShell 0.3.4 Preview
 
 The main branch includes the modified Rust sources in sources/smooth and sources/WinRust. Build directly from these directories using the root build script. The patches directory records the original 0.3.3 changes and is not applied during builds.
 
-RustShell-0.3.3-source.zip contains the corresponding source trees with the patches already applied. The unrelated WinRust moderation test data is excluded. No Cargo caches, local profiles or private build logs are included.
+RustShell-0.3.4-source.zip contains the corresponding source trees with the patches already applied. The unrelated WinRust moderation test data is excluded. No Cargo caches, local profiles or private build logs are included.
 
 | Project | Revision | License |
 | --- | --- | --- |

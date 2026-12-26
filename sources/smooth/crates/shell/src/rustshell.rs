@@ -87,7 +87,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
         ui.card(r);
         ui.center("Режим просмотра · управление у Windows", r, 13.0, 500, c.dim);
     } else {
-        let card = a.cut_top(254.0);
+        let card = a.cut_top(286.0);
         ui.card(card);
         let mut area = card.inset(0.0, 7.0);
         for (glyph, name, key, on, set) in [
@@ -98,7 +98,7 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             (g::CPU, "Диспетчер задач", "Ctrl+Shift+Esc", cfg.task_manager_key, |g| g.task_manager_key ^= true),
             (g::HOME, "Приветствие", "", cfg.greeting, |g| g.greeting ^= true),
         ] {
-            let r = area.cut_top(40.0);
+            let r = area.cut_top(34.0);
             let mut line = r.inset(14.0, 0.0);
             ui.p.icon(glyph, line.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
             line.cut_left(8.0);
@@ -106,6 +106,18 @@ pub fn draw(ui: &mut Ui, mut a: Rect) {
             if !key.is_empty() { ui.right(key, line.cut_right(94.0), 12.0, 500, c.dim); }
             ui.text(name, line, 14.0, 600, c.text);
             ui.toggle(r, 14.0, 12.0, on, name, Act::Set(Rc::new(move |c| set(&mut c.general))));
+        }
+        for (glyph, name, on, act) in [
+            (g::POWER, "Автозапуск", st.autostart, Act::Autostart(!st.autostart)),
+            (g::DOWNLOAD, "Автообновление", cfg.auto_update, Act::Set(Rc::new(|c| c.general.auto_update ^= true))),
+        ] {
+            let r = area.cut_top(34.0);
+            let mut line = r.inset(14.0, 0.0);
+            ui.p.icon(glyph, line.cut_left(20.0), 16.0, if on { c.accent } else { c.dim });
+            line.cut_left(8.0);
+            line.cut_right(54.0);
+            ui.text(name, line, 14.0, 600, c.text);
+            ui.toggle(r, 14.0, 12.0, on, name, act);
         }
     }
     a.cut_top(14.0);
