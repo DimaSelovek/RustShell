@@ -2,6 +2,7 @@
 
 [**Rust · 97,79%** по данным GitHub Linguist для коммита `7f2f03a`](https://github.com/DimaSelovek/RustShell/actions/runs/51953344677)
 
+ЕДИНСТВЕННЫЙ ПРОЕКТ КОТОРЫЙ БУДЕТ ОЧЕНЬ ДОЛГО БЕЗ MATERIAL EXPRESSIVE
 RustShell объединяет панель задач, меню «Пуск», переключатель окон, проводник и диспетчер задач в одном приложении для Windows 11.
 
 [Скачать для Windows x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.4/RustShell-0.3.4-win64.zip) · [Полные исходники](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.4/RustShell-0.3.4-source.zip)
