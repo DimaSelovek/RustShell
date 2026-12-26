@@ -20,3 +20,5 @@
 *.pdb
 !/docs/panel.png
 /RustShell-0.3.3/
+
+/sources/*/target/

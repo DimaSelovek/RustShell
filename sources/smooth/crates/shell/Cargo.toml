@@ -1,0 +1,30 @@
+[package]
+name = "smooth-shell"
+description = "A shell for Windows 11: a floating bar of glass islands and a pill that turns into whatever you need"
+version = "0.3.3"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "RustShell"
+path = "src/main.rs"
+
+[dependencies]
+rust-explorer = { path = "../../../WinRust/plugins/rust-explorer" }
+rtaskmgr-win32 = { path = "../../../WinRust/plugins/rtaskmgr-win32" }
+smooth-core.workspace = true
+smooth-motion.workspace = true
+smooth-compose.workspace = true
+smooth-platform.workspace = true
+serde_json.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-numerics.workspace = true
+
+[build-dependencies]
+winresource = "0.1"
+
+[dependencies.winrust-common]
+path = "../../../WinRust/common"

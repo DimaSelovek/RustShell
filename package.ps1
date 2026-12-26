@@ -23,17 +23,10 @@ $checksums = @(
         foreach ($path in @('README.md','SOURCE.md','LICENSE','.gitignore','.gitattributes','build.ps1','package.ps1','Preview.cmd','Restore-Windows.cmd','docs/panel.png','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','patches/smooth.patch','patches/WinRust.patch','cfg-tools/CFG-README.txt','cfg-tools/Config-Tools.ps1','cfg-tools/Export-CFG.cmd','cfg-tools/Import-CFG.cmd','cfg-tools/RustShell.cfg')) {
             Add-ArchiveFile $zip $path "$name-source/$path"
         }
-        foreach ($project in 'smooth','WinRust') {
-            $base = "upstream/$project"
-            if (!(Test-Path "$base/.git")) { throw 'Package from a Git checkout of RustShell.' }
-            $files = git -C $base -c core.quotepath=false ls-files -- . ':(exclude)tests/moderation'
-            if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate $base" }
-            foreach ($path in $files) {
-                Add-ArchiveFile $zip "$base/$path" "$name-source/$base/$path"
-            }
-            $meta = $zip.CreateEntry("$name-source/$base/RUSTSHELL_REVISION")
-            $writer = [IO.StreamWriter]::new($meta.Open())
-            try { $writer.WriteLine((git -C $base rev-parse HEAD)) } finally { $writer.Dispose() }
+        $files = git -c core.quotepath=false ls-files -- sources
+        if ($LASTEXITCODE -ne 0 -or !$files) { throw 'Package from a Git checkout of RustShell.' }
+        foreach ($path in $files) {
+            Add-ArchiveFile $zip $path "$name-source/$path"
         }
     }
     New-ReleaseArchive 'win64' {
