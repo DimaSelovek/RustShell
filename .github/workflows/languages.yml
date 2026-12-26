@@ -1,0 +1,22 @@
+name: Check Rust detection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/languages.yml', '.gitattributes']
+permissions: {}
+jobs:
+  linguist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch public commit without credentials
+        run: |
+          git init -q
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+      - name: Check GitHub Linguist classification
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo ghcr.io/github-linguist/linguist:latest github-linguist --json > "$RUNNER_TEMP/languages.json"
+          jq . "$RUNNER_TEMP/languages.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.Rust.size > 0 and (.Rust.size == ([.[].size] | max))' "$RUNNER_TEMP/languages.json"
