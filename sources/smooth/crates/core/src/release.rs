@@ -6,7 +6,7 @@ use std::fmt;
 /// Where releases come from.
 pub const REPO: &str = "DimaSelovek/RustShell";
 /// The file of a release that is the program.
-const FILE: &str = "RustShell-Material.exe";
+pub const FILE: &str = "RustShell.exe";
 /// Nothing this program has a reason to be bigger than.
 pub const LARGEST: u64 = 64 << 20;
 
@@ -168,9 +168,9 @@ mod tests {
             "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.0",
             "body": "## New\r\n\r\n- **Updates** from the [program](https://x.y/z) itself,\r\n  with `notes`\r\n* Second\r\n\r\nThanks!\r\n",
             "assets": [{
-                "name": "RustShell-Material.exe", "state": "uploaded", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
+                "name": "RustShell.exe", "state": "uploaded", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
                 "url": "https://api.github.com/repos/DimaSelovek/RustShell/releases/assets/1",
-                "browser_download_url": "https://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell-Material.exe",
+                "browser_download_url": "https://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell.exe",
             }],
         });
         change(&mut v);
@@ -200,6 +200,27 @@ mod tests {
         assert!(newest("[]").is_none());
     }
 
+    /// Regression: public v0.3.6 Classic assets have the canonical name,
+    /// not the former theme-specific name. ZIPs/checksums are not candidates.
+    #[test]
+    fn published_classic_release_uses_the_single_canonical_exe() {
+        let v = release_json(|v| {
+            v["tag_name"] = "v0.3.6".into();
+            v["prerelease"] = true.into();
+            v["html_url"] = format!("https://github.com/{REPO}/releases/tag/v0.3.6").into();
+            v["assets"][0]["url"] = format!("https://api.github.com/repos/{REPO}/releases/assets/948711328").into();
+            v["assets"][0]["size"] = 13408256.into();
+            v["assets"][0]["digest"] = "sha256:b7fda45f3c3d5d6f8455b8b04272dc78c45d1127952286eacd0b0d8cce896694".into();
+            v["assets"][0]["browser_download_url"] = format!("https://github.com/{REPO}/releases/download/v0.3.6/{FILE}").into();
+            v["assets"].as_array_mut().unwrap().insert(0, serde_json::json!({"name":"RustShell-0.3.6-Expressive-win64.zip","state":"uploaded"}));
+        });
+        let r = newest(&serde_json::json!([v]).to_string()).unwrap();
+        assert_eq!(r.version, Version(0, 3, 6));
+        assert_eq!(r.size, 13408256);
+        assert!(r.url.ends_with("/RustShell.exe"));
+        assert_eq!(r.sum, "b7fda45f3c3d5d6f8455b8b04272dc78c45d1127952286eacd0b0d8cce896694");
+    }
+
     #[test]
     fn versions() {
         let v = |s| Version::parse(s);
@@ -220,7 +241,7 @@ mod tests {
     /// Whatever cannot be checked, or comes from somewhere else, is not offered.
     #[test]
     fn not_a_release() {
-        assert_eq!(answer(|v| v["assets"][0]["name"] = "RustShell.exe".into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["name"] = "RustShell-Material.exe".into()), None);
         assert!(answer(|v| v["prerelease"] = true.into()).is_some());
         assert_eq!(answer(|v| v["draft"] = true.into()), None);
         assert_eq!(answer(|v| v["assets"][0]["state"] = "new".into()), None);
@@ -229,7 +250,7 @@ mod tests {
         assert_eq!(answer(|v| v["assets"][0]["digest"] = "sha256:12".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["size"] = (1u64 << 40).into()), None);
         assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "https://github.com/fursonek/smooth-shell/releases/download/v0.3.0/smooth.exe".into()), None);
-        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell-Material.exe".into()), None);
+        assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/DimaSelovek/RustShell/releases/download/v0.3.0/RustShell.exe".into()), None);
         assert_eq!(read(r#"{"message": "Not Found"}"#), None);
     }
     #[test]

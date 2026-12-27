@@ -140,8 +140,7 @@ pub struct Overlay {
     /// The islands, and what opens above them.
     bars: ContainerVisual,
     panels: ContainerVisual,
-    classic_bg: SpriteVisual,
-    classic_color: Option<smooth_core::color::Color>,
+    classic_bg: smooth_compose::Glass,
     classic_on: bool,
     touch: Touch,
     style: GlassStyle,
@@ -194,9 +193,10 @@ impl Overlay {
         let root = c.CreateContainerVisual()?;
         target.SetRoot(&root)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
-        let classic_bg = c.CreateSpriteVisual()?;
-        classic_bg.SetOpacity(0.0)?;
-        bars.Children()?.InsertAtBottom(&classic_bg)?;
+        let classic_bg = smooth_compose::Glass::new(gfx, (m.w as f32, m.h as f32))?;
+        classic_bg.root.SetIsVisible(true)?;
+        classic_bg.root.SetOpacity(0.0)?;
+        bars.Children()?.InsertAtBottom(&classic_bg.root)?;
         let glow = st.pal.accent;
         let touch = Touch::new(gfx, (620.0 * scale, 150.0 * scale), glow.alpha(0.55))?;
         root.Children()?.InsertAtTop(&touch.visual)?;
@@ -213,7 +213,6 @@ impl Overlay {
             bars,
             panels,
             classic_bg,
-            classic_color: None,
             classic_on: false,
             touch,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
@@ -247,22 +246,24 @@ impl Overlay {
     }
     fn shadow(st: &State) -> f32 {
         if st.pal.material { return if st.pal.dark { 0.42 } else { 0.26 }; }
-        if st.pal.dark {
-            1.0
-        } else {
-            0.55
-        }
+        0.0
     }
     /// Pixels of the window as units of the interface.
     pub fn point(&self, x: i32, y: i32) -> (f32, f32) {
         (x as f32 / self.scale, y as f32 / self.scale)
     }
 
-    /// Glass made of a blurred picture of the wallpaper; `None` for live blur or a plain colour.
+    /// Only the legacy frosted fallback needs wallpaper pixels.
     pub fn restyle(&mut self, st: &State, motion: Motion, solid: bool, wall: Option<&Rc<Bitmap>>) -> Result<()> {
+        let clear = !solid && st.cfg.look.glass == smooth_core::config::Glass::Clear;
+        self.wall = None;
         let backdrop = match wall {
             _ if solid => Backdrop::Solid,
-            Some(b) => {
+            _ if clear => Backdrop::Clear,
+            Some(b) if !smooth_platform::util::win11() => {
+                let mut copy = smooth_platform::image::Pixels { w: b.w, h: b.h, bgra: b.bgra.clone() };
+                copy.blur(18);
+                let b = &Bitmap::new(copy.w, copy.h, copy.bgra);
                 let l = self.gfx.layer()?;
                 l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
                 l.stretch()?;
@@ -270,9 +271,10 @@ impl Overlay {
                 self.wall = Some(l);
                 Backdrop::Wallpaper(brush)
             }
-            None => Backdrop::Live,
+            _ => Backdrop::Live,
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
+        if st.cfg.bar.classic { self.classic_bg.style(&self.style, &st.pal)?; }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
             s.redo(&cx, &self.style)?;
@@ -554,19 +556,11 @@ impl Overlay {
     fn classic_background(&mut self, st: &State, motion: Motion) -> Result<()> {
         let on = st.cfg.bar.classic && self.side == Side::Here;
         if on {
-            if !self.classic_on {
-                let r = px(layout::classic_rect(st, self.ctx), self.scale);
-                self.classic_bg.SetOffset(windows_numerics::Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
-                self.classic_bg.SetSize(windows_numerics::Vector2 { X: r.w, Y: r.h })?;
-            }
-            let color = st.pal.solid;
-            if self.classic_color != Some(color) {
-                self.classic_bg.SetBrush(&self.gfx.compositor.CreateColorBrushWithColor(smooth_compose::glass::ui_color(color))?)?;
-                self.classic_color = Some(color);
-            }
+            let r = px(layout::classic_rect(st, self.ctx), self.scale);
+            self.classic_bg.move_to(smooth_compose::Shape { rect: r, radius: 1.0 }, None)?;
         }
         if on != self.classic_on {
-            smooth_compose::glass::fade(&self.classic_bg, None, if on { 1.0 } else { 0.0 }, motion.popover(), Duration::ZERO)?;
+            smooth_compose::glass::fade(&self.classic_bg.root, None, if on { 1.0 } else { 0.0 }, motion.popover(), Duration::ZERO)?;
             self.classic_on = on;
         }
         Ok(())

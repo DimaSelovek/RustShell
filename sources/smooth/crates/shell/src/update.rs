@@ -4,7 +4,7 @@
 use crate::jobs::{Link, Msg};
 use crate::{guard, win};
 use smooth_core::i18n::tr;
-use smooth_core::release::{self, Memory, Release, LARGEST, REPO};
+use smooth_core::release::{self, Memory, Release, FILE, LARGEST, REPO};
 use smooth_core::store;
 use smooth_platform::util::{sha256, thread};
 use smooth_platform::web;
@@ -108,7 +108,7 @@ fn verified(bytes: &[u8], r: &Release) -> bool {
 const DEFERRED: &str = "Обновление отложено";
 fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool, automatic: bool) -> Result<(), String> {
     if automatic && !idle() { return Err(DEFERRED.into()); }
-    if !exe.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("RustShell.exe")) {
+    if !exe.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(FILE)) {
         return Err("Для автообновления нужен файл с именем RustShell.exe".into());
     }
     let (new, old) = (new(exe), old(exe));

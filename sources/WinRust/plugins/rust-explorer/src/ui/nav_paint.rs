@@ -34,6 +34,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     // where a dragged pin would land: a line in that gap
     let gap = NAVGAP.get().filter(|_| dragged.is_some());
     let gap_line = |dc: HDC, y: i32| fill(dc, rc(sc(24), y - sc(1), cr.right - sc(24), y + sc(1)), pal().accent, sc(1));
+    let shell = winrust_common::style::shell_dark().is_some();
     let spacing = compact::cur();
     NAV.with_borrow(|n| {
         let here = n.iter().enumerate().filter(|(_, it)| !it.path.as_os_str().is_empty() && is_inside(&cur, &it.path.to_string_lossy().to_lowercase())).max_by_key(|(_, it)| (it.path.as_os_str().len(), it.glyph != FAVORITE_GLYPH)).map(|(i, _)| i);
@@ -43,7 +44,8 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
                 let drop = pin_hot && i == 0; // the Quick access heading is the drop target for pinning
                 if drop { fill(dc, rc(sc(8), y, cr.right - sc(8), y + sc(spacing.nav_head)), pal().hover, sc(8)); }
                 SelectObject(dc, f_head);
-                text(dc, &it.title.to_uppercase(), rc(sc(18), y + sc(6), cr.right - sc(8), y + sc(spacing.nav_head)), if drop { pal().accent } else { pal().dim }, DT_LEFT);
+                let title = if shell { it.title.clone() } else { it.title.to_uppercase() };
+                text(dc, &title, rc(sc(18), y + sc(6), cr.right - sc(8), y + sc(spacing.nav_head)), if drop { pal().accent } else { pal().dim }, DT_LEFT);
                 y += sc(spacing.nav_head);
                 continue;
             }
@@ -51,8 +53,9 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
             let r = rc(sc(8), y, cr.right - sc(8), y + hgt);
             let (th, ta) = (hv(5000 + i as i32, hot == i as i32), hv(6000 + i as i32, here == Some(i)));
             let p = press_t(5000 + i as i32);
-            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), pal().active, ta), pal().accent, 0.3 * p), sc(10)); }
-            if ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
+            let active = if shell { mix(pal().hover, pal().accent, 0.19) } else { pal().active };
+            if th.max(ta) > 0.01 || p > 0.0 { fill(dc, r, mix(mix(mix(pal().bg, pal().hover, th), active, ta), pal().accent, 0.3 * p), if shell { hgt / 2 } else { sc(10) }); }
+            if !shell && ta > 0.01 { fill(dc, rc(r.left, y + sc(10), r.left + sc(3), y + hgt - sc(10)), mix(pal().active, pal().accent, ta), sc(3)); }
             let label = labels::color(&it.path);
             let inset = if it.glyph == FAVORITE_GLYPH { sc(12) } else { 0 }; // below "Favorites"
             let line = rc(r.left + inset, y, r.right, y + sc(spacing.nav_row)); // the title line (a drive has its usage bar below it)

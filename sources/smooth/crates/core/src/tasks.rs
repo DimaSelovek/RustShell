@@ -104,6 +104,38 @@ pub fn media_owner<'a>(source: &str, windows: impl Iterator<Item = (&'a str, &'a
     by_exe.all(|id| id == first).then_some(first)
 }
 
+/// The session identifies an application, not necessarily a browser tab.
+/// Prefer exact identity and a unique title match; do not guess a profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MediaTarget { Window(isize), Ambiguous, Missing }
+
+pub fn media_target<'a>(
+    source: &str, title: &str,
+    windows: impl Iterator<Item=(isize, &'a str, &'a str, &'a str, &'a str)> + Clone,
+    active: isize,
+) -> MediaTarget {
+    if source.is_empty() { return MediaTarget::Missing; }
+    let same = |s: &str| source.eq_ignore_ascii_case(s);
+    let exact = windows.clone().any(|(_, task, app, _, _)| same(task) || same(app));
+    let file = source.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("exe"));
+    let candidates: Vec<_> = windows.filter(|(_, task, app, exe, _)| {
+        if exact { same(task) || same(app) }
+        else { same(exe) || file && exe.rsplit('\\').next().is_some_and(same) }
+    }).collect();
+    let Some(first) = candidates.first() else { return MediaTarget::Missing; };
+    if candidates.len() == 1 { return MediaTarget::Window(first.0); }
+    let needle = title.trim().to_lowercase();
+    if needle.chars().count() >= 3 {
+        let mut named = candidates.iter().filter(|w| w.4.to_lowercase().contains(&needle));
+        if let Some(first) = named.next() {
+            if named.next().is_none() { return MediaTarget::Window(first.0); }
+        }
+    }
+    if !first.1.is_empty() && candidates.iter().all(|w| w.1.eq_ignore_ascii_case(first.1)) {
+        MediaTarget::Window(candidates.iter().find(|w|w.0==active).unwrap_or(first).0)
+    } else { MediaTarget::Ambiguous }
+}
+
 /// Something pinned to the Windows taskbar.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shortcut {
@@ -229,6 +261,23 @@ mod tests {
         assert_eq!(ids(&arrange(&mut o, &pins, &w, &[])), "abcx");
     }
     #[test]
+    fn player_icon_resolves_source_window() {
+        use MediaTarget::*;
+        let exe=r"C:\Apps\Browser.exe";
+        let a=(11,"work","Browser.Work",exe,"Documents");
+        let b=(22,"home","Browser.Home",exe,"Northern Lights – Spotify");
+        let c=(33,"home","Browser.Home",exe,"Other window");
+        let windows=[a,b,c];
+        assert_eq!(media_target("Browser.Home","Northern Lights",windows.into_iter(),11),Window(22));
+        assert_eq!(media_target("browser.exe","Northern Lights",windows.into_iter(),11),Window(22));
+        assert_eq!(media_target("browser.exe","Unknown title",windows.into_iter(),11),Ambiguous);
+        assert_eq!(media_target("Browser.Home","",windows.into_iter(),33),Window(33));
+        assert_eq!(media_target("Browser.Work","",windows.into_iter(),22),Window(11));
+        assert_eq!(media_target("Other.exe","",windows.into_iter(),22),Missing);
+        assert_eq!(media_target("","",windows.into_iter(),22),Missing);
+    }
+    #[test]
+
     fn media_owner_needs_one_task_even_with_several_windows() {
         let work = ("work.lnk", "Browser.Work", r"C:\Apps\Browser.exe");
         let home = ("home.lnk", "Browser.Home", work.2);

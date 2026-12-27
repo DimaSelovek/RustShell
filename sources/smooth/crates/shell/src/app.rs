@@ -39,6 +39,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub enum Tick {
     Eco,
     Minute,
+    Layout,
     Second,
     Stats,
     /// Something the pill shows has run out.
@@ -327,7 +328,7 @@ impl App {
         a.wallpaper();
         a.power();
         let now = Instant::now();
-        for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
+        for t in [Tick::Layout, Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
         a.eco_timer(false);
@@ -503,7 +504,7 @@ impl App {
         if (self.st.eco.polling, self.st.eco.wave) != (stats, dance) {
             self.st.eco.polling = stats;
             self.st.eco.wave = dance;
-            if self.panel() == Some(&What::Widget(Island::RustShell)) { self.dirty |= topic::VIEW; }
+            if matches!(self.panel(), Some(What::Widget(Island::RustShell) | What::Settings(Page::General))) { self.dirty |= topic::VIEW; }
         }
         if dance != self.listening {
             self.listening = dance;
@@ -520,6 +521,16 @@ impl App {
 
     fn tick(&mut self, t: Tick) {
         match t {
+            Tick::Layout => {
+                self.after(Tick::Layout, 350);
+                if self.visible && !self.game {
+                    let lang = win::input_language();
+                    if self.st.layout_lang != lang {
+                        self.st.layout_lang = lang;
+                        self.dirty |= topic::CLOCK;
+                    }
+                }
+            }
             Tick::Minute => {
                 self.st.now = util::local_now();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
@@ -756,7 +767,7 @@ impl App {
                 self.save();
             }
             Ev::Call(Call::Quit) => self.quit(),
-            Ev::Call(Call::Show) => self.open(What::Widget(Island::RustShell), None, None),
+            Ev::Call(Call::Show) => self.open(if self.st.cfg.bar.show_rustshell { What::Widget(Island::RustShell) } else { What::Settings(Page::General) }, None, None),
             Ev::Drop(h, files, text) => self.dropped(h, files, text),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1074,9 +1085,9 @@ impl App {
                     self.agents(now);
                 }
             }
-            Msg::Wallpaper(small, accent, blurred) => {
+            Msg::Wallpaper(small, accent, scenes) => {
                 st.wallpaper = Some(Bitmap::new(small.w, small.h, small.bgra));
-                self.walls = blurred.into_iter().map(|(id, p)| (id, Bitmap::new(p.w, p.h, p.bgra))).collect();
+                self.walls = scenes.into_iter().map(|(id, p)| (id, Bitmap::new(p.w, p.h, p.bgra))).collect();
                 let accent = accent.unwrap_or(smooth_core::color::rgb(0x7aa2f7));
                 let glass = !self.walls.is_empty();
                 if accent != st.accent || glass {
@@ -1133,8 +1144,7 @@ impl App {
         self.st.pal.material || !self.st.look.transparency || self.st.cfg.look.glass == Glass::Solid
     }
     fn wallpaper_glass(&self) -> bool {
-        if self.st.pal.material { return false; }
-        self.st.cfg.look.glass == Glass::Wallpaper || (self.st.cfg.look.glass == Glass::Live && !util::win11())
+        !self.solid() && self.st.cfg.look.glass != Glass::Clear && !util::win11()
     }
     pub fn restyle(&mut self) {
         let solid = self.solid();

@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 
-/// `what out.png [light] [pl] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb]`; with an accent the
+/// `what out.png [liquid|clear] [light] [pl] [scale=1.5] [wall=picture.jpg] [accent=#rrggbb]`; with an accent the
 /// picture is used as it is, so that several views can be put back into one scene.
 pub fn run(args: &[String]) -> Result<()> {
     unsafe {
@@ -39,8 +39,9 @@ pub fn run(args: &[String]) -> Result<()> {
         smooth_core::i18n::set_language(if has("pl") { Lang::Pl } else if has("en") { Lang::En } else { Lang::Ru });
         let gfx = Gfx::new()?;
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
-        let mut st = demo(!has("light"), has("liquid"), val("wall"), val("accent").and_then(Color::parse));
+        let mut st = demo(!has("light"), has("liquid") || has("clear"), val("wall"), val("accent").and_then(Color::parse));
         st.cfg.bar.classic = has("classic");
+        if has("clear") { st.cfg.look.glass = smooth_core::config::Glass::Clear; }
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
@@ -230,6 +231,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome2" => What::Welcome(2),
         _ => match name.split_once('-') {
             Some(("settings", p)) => What::Settings(page(p)?),
+            Some(("island", i)) => What::Island(island(i)?),
             Some(("widget", i)) => What::Widget(island(i)?),
             Some(("pill", mode)) => {
                 if mode != "music" {
@@ -411,6 +413,53 @@ fn agent(title: &str, phase: Phase) -> Agent {
 }
 
 #[test]
+fn clear_edge_keeps_the_live_background() -> Result<()> {
+    use smooth_compose::{Backdrop, Glass, GlassStyle, Shape};
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let _queue = unsafe {
+        CreateDispatcherQueueController(DispatcherQueueOptions {
+            dwSize: size_of::<DispatcherQueueOptions>() as u32,
+            threadType: DQTYPE_THREAD_CURRENT,
+            apartmentType: DQTAT_COM_STA,
+        })?
+    };
+    let gfx = Gfx::new()?;
+    let mut st = demo(true, true, None, None);
+    st.cfg.look.tint = 0.95;
+    st.pal = st.cfg.look.palette(true, st.accent);
+    // A conspicuous, unrelated wallpaper must never leak into the glass.
+    st.wallpaper = Some(Bitmap::new(1, 1, vec![255, 0, 255, 255]));
+    let r = rect(0.0, 0.0, 120.0, 40.0);
+    let native = Glass::new(&gfx, (360.0, 120.0))?;
+    native.over()?;
+    for (mode, scale) in [smooth_core::config::Glass::Clear, smooth_core::config::Glass::Live]
+        .into_iter().flat_map(|mode| [1.0, 1.5, 3.0].map(|scale| (mode, scale)))
+    {
+        st.cfg.look.glass = mode;
+        let w = (r.w * scale) as u32;
+        let h = (r.h * scale) as u32;
+        for backdrop in [Backdrop::Clear, Backdrop::Live, Backdrop::Solid, Backdrop::Clear] {
+            native.style(&GlassStyle::new(&gfx, backdrop, scale, 0.0)?, &st.pal)?;
+            native.move_to(Shape { rect: rect(0.0, 0.0, w as f32, h as f32), radius: 20.0 * scale }, None)?;
+        }
+        let edge = (1.5 * scale) as u32;
+        let at = |x, y| ((y * w + x) * 4u32) as usize;
+        let points = [at(w / 2, edge), at(edge, h / 2), at(w - 1 - edge, h / 2), at(w / 2, h - 1 - edge)];
+        let transparent = gfx.offscreen(w, h, scale, |p| glass(p, &st, r, 20.0))?;
+        for i in points { assert_eq!(transparent[i + 3], 0, "edge at {scale}x"); }
+        assert!((1..255).contains(&transparent[at(w / 2, h / 2) + 3]));
+        for (color, expected) in [(0xff0000, [0, 0, 255, 255]), (0x00ff00, [0, 255, 0, 255])] {
+            let frame = gfx.offscreen(w, h, scale, |p| {
+                p.fill(r, 0.0, rgb(color));
+                glass(p, &st, r, 20.0);
+            })?;
+            for i in points { assert_eq!(frame[i..i+4], expected); }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn material_controls_and_design_switching() -> Result<()> {
     unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
     let _queue = unsafe {
@@ -447,6 +496,9 @@ fn material_controls_and_design_switching() -> Result<()> {
                     let pause = out.spots.iter().find(|s| matches!(s.act, Act::Media(os::media::Cmd::Toggle))).unwrap();
                     let hit = out.spots.iter().rev().find(|s| s.r.contains(pause.r.cx(), pause.r.cy())).unwrap();
                     assert!(matches!(hit.act, Act::Media(os::media::Cmd::Toggle)));
+                    let source=out.spots.iter().find(|s|matches!(s.act,Act::MediaSource(..))).expect("source app button missing");
+                    let hit=out.spots.iter().rev().find(|s|s.r.contains(source.r.cx(),source.r.cy())).unwrap();
+                    assert!(matches!(hit.act,Act::MediaSource(..)));
                     if what == What::Home {
                         let seek = out.spots.iter().find(|s| matches!(s.act, Act::Slide(Slide::Seek))).unwrap();
                         assert!(seek.r.h >= 24.0);
@@ -533,12 +585,11 @@ fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
         p.fill(r, radius, st.pal.solid);
         return;
     }
-    for i in (1..=14).rev() {
-        let g = i as f32 * 1.6;
-        p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(if st.pal.dark { 0.018 } else { 0.007 }));
-    }
-    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
-    p.stroke(r, radius, 1.0, st.pal.rim);
+    let clear = st.cfg.look.glass == smooth_core::config::Glass::Clear;
+    let inset = smooth_compose::glass::CLEAR_INSET;
+    let tone = |v| smooth_compose::glass::tint_color(v, clear);
+    p.fill_gradient(r.inset(inset, inset), (radius - inset).max(0.0), &[(0.0, tone(st.pal.tint.0)), (1.0, tone(st.pal.tint.1))], false);
+    p.stroke(r, radius, smooth_compose::glass::CLEAR_RIM, st.pal.rim);
 }
 
 /// One view the way the compositor would show it.
@@ -606,7 +657,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
         match list.first() {
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
-                if st.cfg.bar.classic { p.fill(layout::classic_rect(st, ctx).offset(0.0, h - ctx.h), 0.0, st.pal.solid); }
+                if st.cfg.bar.classic { glass(p, st, layout::classic_rect(st, ctx).offset(0.0, h - ctx.h), 1.0); }
                 for (i, r) in all {
                     let r = r.offset(0.0, h - ctx.h);
                     let what = What::Island(i);
@@ -637,6 +688,7 @@ fn demo(dark: bool, liquid: bool, wall: Option<&str>, accent: Option<Color>) -> 
     let day = Date::new(2026, 5, 14);
     (st.now, st.day) = (day.at(16 * 60 + 29), day);
     st.user = "Ada Nowak".into();
+    st.layout_lang = "RU".into();
     let picture = match wall {
         Some(f) => os::image::load(f, if accent.is_some() { 4096 } else { 480 }).ok(),
         None => None,
@@ -815,4 +867,31 @@ fn demo(dark: bool, liquid: bool, wall: Option<&str>, accent: Option<Color>) -> 
     st.wallpapers = os::wallpaper::choices(12);
     st.towns = vec![];
     st
+}
+
+#[test]
+fn media_source_click_works_in_both_designs() -> Result<()> {
+    use windows::Win32::System::WinRT::*;
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)?; }
+    let _queue=unsafe {CreateDispatcherQueueController(DispatcherQueueOptions{dwSize:size_of::<DispatcherQueueOptions>() as u32,threadType:DQTYPE_THREAD_CURRENT,apartmentType:DQTAT_COM_STA})?};
+    let gfx=Gfx::new()?;
+    let ctx=Ctx{apps:8,monitor:1,w:1366.0,h:768.0};
+    for liquid in [true,false] {
+        let mut st=demo(true,liquid,None,None);
+        st.code=None;
+        for what in [What::Home,What::Island(Island::Pill)] {
+            let (w,h)=views::size(&st,&gfx.shared,ctx,&what);
+            let mut out=Out::default();
+            gfx.offscreen(w.ceil()as u32,h.ceil()as u32,1.0,|p|{
+                let mut ui=Ui::new(p,&st,ctx);views::draw(&mut ui,&what);out=ui.out;
+            })?;
+            let src=out.spots.iter().find(|s|matches!(s.act,Act::MediaSource(..))).expect("source action missing");
+            let hit=out.spots.iter().rev().find(|s|s.r.contains(src.r.cx(),src.r.cy())).unwrap();
+            assert!(matches!(&hit.act,Act::MediaSource(app, title) if app==&st.track.as_ref().unwrap().app && title==&st.track.as_ref().unwrap().title));
+            if what==What::Island(Island::Pill) {
+                assert!(out.spots.iter().any(|s|matches!(s.act,Act::Toggle(What::Home))));
+            }
+        }
+    }
+    Ok(())
 }

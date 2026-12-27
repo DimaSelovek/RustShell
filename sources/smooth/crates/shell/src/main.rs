@@ -40,12 +40,42 @@ const HELP: &str = "RustShell [option]
 /// How long to wait for Explorer where there is nothing else to do.
 const PATIENCE: Duration = Duration::from_secs(2);
 
+fn encode_tones(p: smooth_core::color::Palette) -> String {
+    let c = |v: smooth_core::color::Color| p.solid.mix(v, v.a).hex();
+    [p.dark.to_string(), p.solid.hex(), c(p.card), c(p.raised), c(p.line), c(p.accent), c(p.text), c(p.dim)].join(",")
+}
+
+fn decode_tones(s: &str) -> Option<(bool, winrust_common::style::Pal)> {
+    use winrust_common::style::{Pal, rgb};
+    let mut parts = s.split(',');
+    let dark = parts.next()?.parse().ok()?;
+    let mut next = || {
+        let c = smooth_core::color::Color::parse(parts.next()?)?;
+        let q = |v: f32| (v * 255.0).round() as u8;
+        Some(rgb(q(c.r), q(c.g), q(c.b)))
+    };
+    Some((dark, Pal { bg: next()?, hover: next()?, active: next()?, line: next()?, accent: next()?, text: next()?, dim: next()? }))
+}
+
+#[test]
+fn shell_palette_roundtrip() {
+    use smooth_core::color::{Palette, rgb};
+    for dark in [true, false] {
+        for p in [Palette::new(dark, rgb(0xf99379), 0.62), Palette::material(dark, rgb(0xf99379))] {
+            let (mode, native) = decode_tones(&encode_tones(p)).unwrap();
+            assert_eq!(mode, dark);
+            assert_ne!(native.hover, native.text);
+            assert_ne!(native.bg, native.active);
+            assert_ne!(native.dim, native.text);
+        }
+    }
+}
+
 fn tool_appearance() {
     use smooth_core::color::{rgb, Color};
-    use smooth_core::config::{Config, Design, Theme};
-    use winrust_common::style::{self, Pal};
+    use smooth_core::config::{Config, Theme};
+    use winrust_common::style;
     let look = Config::load(&app::file("config.toml")).look;
-    if look.design != Design::Material { return; }
     let system = util::system_look();
     let dark = match look.theme {
         Theme::Dark => true,
@@ -53,19 +83,13 @@ fn tool_appearance() {
         Theme::Auto => system.dark,
     };
     let seed = Color::parse(&look.accent).or_else(|| system.accent.map(rgb)).unwrap_or(rgb(0x7aa2f7));
-    let native = |c: Color| {
-        let byte = |v: f32| (v * 255.0).round() as u8;
-        style::rgb(byte(c.r), byte(c.g), byte(c.b))
-    };
-    let palette = |dark| {
-        let p = look.palette(dark, seed);
-        Pal {
-            bg: native(p.solid), hover: native(p.card), active: native(p.raised),
-            line: native(p.solid.mix(p.text, 0.15)), accent: native(p.accent),
-            text: native(p.text), dim: native(p.dim),
-        }
-    };
-    style::set_shell_tones(palette(false), palette(true), dark);
+    let fallback = |mode| decode_tones(&encode_tones(look.palette(mode, seed))).unwrap().1;
+    let (mut light, mut night) = (fallback(false), fallback(true));
+    let dark = if let Some((mode, pal)) = std::env::var("RUSTSHELL_TONES").ok().and_then(|v| decode_tones(&v)) {
+        if mode { night = pal; } else { light = pal; }
+        mode
+    } else { dark };
+    style::set_shell_tones(light, night, dark);
 }
 
 fn main() {

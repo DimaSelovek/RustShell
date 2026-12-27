@@ -50,7 +50,7 @@ choice!(
     DiskShows { Free, Activity }
 );
 choice!(Design { Material, Liquid });
-choice!(Glass { Live, Wallpaper, Solid });
+choice!(Glass { Live, Clear, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
@@ -185,6 +185,8 @@ pub struct Bar {
     pub edge: Edge,
     pub order: Vec<Island>,
     pub show_desktop: bool,
+    /// Whether the quick RustShell controls island is drawn. Its position stays saved.
+    pub show_rustshell: bool,
     pub all_screens: bool,
     /// Only with a bar on every screen.
     pub apps_on: AppsOn,
@@ -223,6 +225,7 @@ impl Bar {
 }
 
 impl Bar {
+    pub fn island_visible(&self, island: Island) -> bool { island != Island::RustShell || self.show_rustshell }
     pub const ICON_SIZE_MIN: f32 = 16.0;
     pub const ICON_SIZE_MAX: f32 = 32.0;
 }
@@ -357,6 +360,7 @@ impl Default for Bar {
             edge: Edge::Bottom,
             order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, Desktop],
             show_desktop: true,
+            show_rustshell: true,
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
@@ -504,6 +508,23 @@ mod tests {
     }
     use super::*;
     #[test]
+    fn rustshell_island_visibility_migrates_and_keeps_its_position() {
+        let mut cfg = Config::parse("[bar]\norder = ['cpu', 'rust-shell', 'status', 'pill', 'apps']");
+        assert!(cfg.bar.show_rustshell);
+        assert!(cfg.bar.island_visible(Island::RustShell));
+        let before = cfg.bar.order.clone();
+        cfg.bar.show_rustshell = false;
+        cfg.repair();
+        let hidden = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+        assert!(!hidden.bar.island_visible(Island::RustShell));
+        assert!(hidden.bar.island_visible(Island::Apps));
+        assert_eq!(hidden.bar.order, before);
+        cfg.bar.show_rustshell = true;
+        assert!(cfg.bar.island_visible(Island::RustShell));
+        assert_eq!(cfg.bar.order, before);
+    }
+
+    #[test]
     fn classic_taskbar_is_opt_in_and_preserves_island_preferences() {
         let mut cfg = Config::parse("[bar]\nmagnify = true\nfloating_panels = false");
         assert!(!cfg.bar.classic);
@@ -556,6 +577,8 @@ mod tests {
         let read = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(!read.general.auto_sleep);
         assert!(!read.general.greeting);
+        let glass = Config::parse("[look]\nglass = 'clear'");
+        assert_eq!(glass.look.glass, Glass::Clear);
         assert!(Config::parse("[general]\ngreeting = true").general.greeting);
         assert_eq!(read.general.sleep_seconds, 120);
     }

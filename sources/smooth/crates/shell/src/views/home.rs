@@ -172,6 +172,26 @@ pub fn draw(ui: &mut Ui) {
     }
 }
 
+/// An album-art badge identifies the source. The whole cover is the hit target.
+pub(super) fn media_source(ui:&mut Ui, r:Rect) {
+    let Some(t)=&ui.st.track else{return};
+    if t.app.is_empty(){return}
+    let app=t.app.clone();let title=t.title.clone();
+    let key=ui.st.media_icon_key(&app);
+    let name=ui.st.app_name(&key);
+    if ui.st.cover.is_some(){
+        let size=(r.h*0.28).clamp(14.0,28.0);
+        let b=rect(r.right()-size-1.0,r.bottom()-size-1.0,size,size);
+        ui.p.fill(b, (size*0.28).max(4.0), ui.c.card);
+        ui.p.stroke(b, (size*0.28).max(4.0), 1.0, ui.c.line);
+        ui.picture(&IconRef::App(key),b.inset(2.0,2.0));
+    }
+    let label=tr("Open audio source");
+    let s=ui.spot(r,label,(r.h*0.20).min(13.0),Act::MediaSource(app,title));
+    s.detail=name.clone();
+    s.tip=Some(if name.is_empty(){label.into()}else{format!("{label} · {name}")});
+}
+
 fn media(ui: &mut Ui, r: Rect) {
     if ui.c.material { return super::expressive::player(ui, r); }
     let (st, c) = (ui.st, ui.c);
@@ -184,9 +204,10 @@ fn media(ui: &mut Ui, r: Rect) {
         Some(k) => ui.p.image(&k.1, cover, 13.0, 1.0),
         None => {
             ui.p.fill(cover, 13.0, c.track);
-            ui.picture(&IconRef::App(t.app.clone()), cover.center(44.0, 44.0));
+            ui.picture(&IconRef::App(st.media_icon_key(&t.app)), cover.center(44.0, 44.0));
         }
     }
+    media_source(ui, cover);
     a.cut_left(14.0);
     let mut top = a.cut_top(40.0);
     if t.sources > 1 {

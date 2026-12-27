@@ -16,6 +16,7 @@ impl App {
     // ---------------- боковая панель ----------------
     pub fn draw_nav(&self, g: &G, ui: &Ui, lay: &Lay) {
         let th = g.th;
+        let shell = winrust_common::style::shell_dark().is_some();
         g.fill(lay.nav, th.nav);
         g.glyph(lay.nav_toggle, '\u{E700}', th.text, false);
         if ui.hit == Hit::NavToggle {
@@ -27,15 +28,15 @@ impl App {
             let sel = page == ui.page;
             let hov = ui.hit == Hit::Nav(i);
             if sel || hov {
-                g.round(r.inset(g.px(3.0)), g.px(5.0), Some(if sel { th.sel } else { th.hover }), None);
+                g.round(r.inset(g.px(3.0)), g.px(if shell { 16.0 } else { 5.0 }), Some(if sel { th.sel } else { th.hover }), None);
             }
-            if sel {
+            if sel && !shell {
                 g.round(R::new(r.l + g.px(3.0), r.t + r.h() / 2 - g.px(8.0), r.l + g.px(6.0), r.t + r.h() / 2 + g.px(8.0)), g.px(2.0), Some(th.accent), None);
             }
             let ir = R::new(r.l, r.t, r.l + g.px(NAV_W), r.b);
             g.glyph(ir, icon, if sel { th.accent } else { th.text }, false);
             if ui.nav_open {
-                g.text(R::new(r.l + g.px(NAV_W), r.t, r.r - g.px(8.0), r.b), label, Font::Ui, th.text);
+                g.text(R::new(r.l + g.px(NAV_W), r.t, r.r - g.px(8.0), r.b), label, if shell && sel { Font::Semibold } else { Font::Ui }, th.text);
             }
         }
     }
@@ -46,8 +47,12 @@ impl App {
         g.fill(lay.band, th.bg);
         g.text(lay.title, page_title(ui.page), Font::Title, th.text);
         if ui.page_has_search() {
-            g.round(lay.search, g.px(5.0), Some(th.panel), Some(th.border));
-            g.hline(lay.search.l + g.px(5.0), lay.search.r - g.px(5.0), lay.search.b - 1, th.accent.lerp(th.panel, 0.4));
+            if winrust_common::style::shell_dark().is_some() {
+                g.round(lay.search, g.px(15.0), Some(th.panel), None);
+            } else {
+                g.round(lay.search, g.px(5.0), Some(th.panel), Some(th.border));
+                g.hline(lay.search.l + g.px(5.0), lay.search.r - g.px(5.0), lay.search.b - 1, th.accent.lerp(th.panel, 0.4));
+            }
             g.glyph(R::new(lay.search.r - g.px(32.0), lay.search.t, lay.search.r - g.px(4.0), lay.search.b), '\u{E721}', th.dim, true);
         }
         for (r, btn, label, glyph) in &lay.buttons {

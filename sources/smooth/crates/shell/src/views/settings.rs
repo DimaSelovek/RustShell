@@ -275,6 +275,12 @@ fn rows(l: &mut List, p: Page) {
     let cfg = &st.cfg;
     match p {
         Page::General => {
+            l.section(tr("RustShell controls"));
+            l.toggle(tr("Show RustShell island"), tr("Quick controls are available here even when the island is hidden"), cfg.bar.show_rustshell, |c| c.bar.show_rustshell ^= true);
+            l.button(tr("File Explorer"), "Win + E", tr("Open"), Act::Tool(crate::rustshell::Tool::Explorer));
+            l.button(tr("Start"), "Win", tr("Open"), Act::Open(What::Start));
+            l.button(tr("Task Manager"), "Ctrl + Shift + Esc", tr("Open"), Act::Tool(crate::rustshell::Tool::Tasks));
+
             l.section(tr("Basics"));
             l.pick(tr("Language"), "", picks!(cfg.general.language, general.language; tr("Automatic") => Lang::Auto, "Русский" => Lang::Ru, "English" => Lang::En, "Polski" => Lang::Pl));
             l.field(tr("What to call you"), "", Field::Name, st.user.split(' ').next().unwrap_or(""));
@@ -284,13 +290,25 @@ fn rows(l: &mut List, p: Page) {
             l.toggle("Показывать приветствие", "", cfg.general.greeting, |c| c.general.greeting ^= true);
             l.section("Windows");
             if !st.preview {
+                l.toggle(tr("Use RustShell Start menu"), "Win / Ctrl + Esc", cfg.general.win_key, |c| c.general.win_key ^= true);
+                l.toggle(tr("Hide Windows taskbar"), "", cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
+                l.toggle(tr("Use RustShell window switcher"), "Alt + Tab", cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
+                l.toggle(tr("Open RustShell File Explorer"), "Win + E", cfg.general.win_e, |c| c.general.win_e ^= true);
+                l.toggle(tr("Open RustShell Task Manager"), "Ctrl + Shift + Esc", cfg.general.task_manager_key, |c| c.general.task_manager_key ^= true);
+
                 l.switch("Автозапуск", "Запуск RustShell при входе в Windows", st.autostart, Act::Autostart(!st.autostart));
                 l.toggle("Автообновление", "GitHub Releases · установка при простое", cfg.general.auto_update, |c| c.general.auto_update ^= true);
                 l.button("Обновления RustShell", "Проверка новых версий на GitHub", "Проверить", Act::Open(What::Update));
             } else {
                 l.note("Автозапуск и обновления доступны в обычном режиме.");
             }
-            l.note("Управление панелью задач, меню «Пуск» и Alt+Tab находится на плашке RustShell.");
+            l.section(tr("Power saving"));
+            l.toggle(tr("Pause background sampling"), tr("Pause system meters after inactivity; move the pointer to wake them"), cfg.general.auto_sleep, |c| c.general.auto_sleep ^= true);
+            l.pick(tr("Idle delay"), "", picks!(cfg.general.sleep_seconds, general.sleep_seconds; "10 s" => 10, "30 s" => 30, "2 min" => 120));
+            let status = |active| if st.eco.asleep { tr("Paused") } else if active { tr("Running") } else { tr("Waiting") };
+            l.row(tr("System meters"), status(st.eco.polling), 0.0);
+            l.row(tr("Audio waveform"), status(st.eco.wave), 0.0);
+
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
@@ -299,8 +317,8 @@ fn rows(l: &mut List, p: Page) {
             if cfg.look.design == Design::Liquid {
                 l.pick(
                     tr("Background"),
-                    tr("Live blurs what is behind; wallpaper costs less"),
-                    picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                    tr("Transparent edges, no shadow"),
+                    picks!(if cfg.look.glass == Glass::Wallpaper { Glass::Live } else { cfg.look.glass }, look.glass; tr("Frosted glass") => Glass::Live, tr("Clear glass") => Glass::Clear),
                 );
                 if let Some(q) = l.row(tr("Tint"), tr("How strongly the glass is coloured"), 230.0) {
                     let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
@@ -347,6 +365,8 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
             l.section(tr(if cfg.bar.classic { "Taskbar items" } else { "Islands" }));
+            l.toggle(tr("Show RustShell island"), tr("Quick controls are available here even when the island is hidden"), cfg.bar.show_rustshell, |c| c.bar.show_rustshell ^= true);
+            l.button(tr("RustShell controls"), "", tr("Open settings"), Act::Open(What::Settings(Page::General)));
             if !cfg.bar.classic { l.note(tr("Drag islands along the bar to arrange them.")); }
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
@@ -426,7 +446,7 @@ fn rows(l: &mut List, p: Page) {
             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
         }
         Page::Keys => {
-            l.note("Win и Ctrl+Esc открывают «Пуск», Alt+Tab переключает окна. Измените назначение на плашке RustShell.");
+            l.note(tr("Change these shortcuts in General settings")); l.button(tr("RustShell controls"), "", tr("Open settings"), Act::Open(What::Settings(Page::General)));
             for (k, t) in [
                 ("Win + D", tr("Show desktop")),
                 ("Win + E", "Проводник"),

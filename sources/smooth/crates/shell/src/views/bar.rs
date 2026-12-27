@@ -363,6 +363,13 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
+            chunk(f, tr("Keyboard layout"), tr("Win + Space").into(), Act::Url("ms-settings:typing".into()), &mut |f| {
+                f.add(32.0, |ui, r| {
+                    let chip = r.center(32.0, 21.0);
+                    ui.p.fill(chip, 7.0, c.accent.alpha(0.17));
+                    ui.center(&st.layout_lang, chip, 11.5, 600, c.text);
+                });
+            });
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             chunk(f, tr("Quick settings"), now, Act::Toggle(What::Quick(Quick::Main)), &mut |f| {
                 if !st.in_use.microphone.is_empty() {
@@ -724,8 +731,9 @@ fn pill(f: &mut Flow, st: &State) {
                 let r = r.center(30.0, 30.0);
                 match &st.cover {
                     Some(k) => ui.p.image(&k.1, r, 9.0, 1.0),
-                    None => ui.picture(&IconRef::App(t.app.clone()), r),
+                    None => ui.picture(&IconRef::App(st.media_icon_key(&t.app)), r),
                 }
+                super::home::media_source(ui,r);
             });
             f.gap(10.0);
             let w = f.sh.measure(&t.title, 13.0, 600, None).0.max(f.sh.measure(&t.artist, 11.5, 400, None).0).ceil() + 2.0;

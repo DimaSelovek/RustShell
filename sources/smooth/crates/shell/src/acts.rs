@@ -127,6 +127,7 @@ impl App {
                 self.after(Tick::Windows, 200);
             }
 
+            Act::MediaSource(source,title) => self.show_media(&source,&title),
             Act::Media(c) => {
                 if c == media::Cmd::Toggle {
                     // Do not wait for the player to answer.
@@ -345,7 +346,7 @@ impl App {
                 winrust_common::desktop::toggle();
             }
             Act::Tool(tool) => {
-                match tool.start(None) {
+                match tool.start(None, self.st.pal) {
                     Ok(()) => { self.expect(); self.close(false); }
                     Err(e) => { self.close(true); self.say("Не удалось запустить модуль", &e.to_string()); }
                 }
@@ -354,13 +355,14 @@ impl App {
                 self.expect();
                 self.close(false);
                 let shot = u.starts_with("ms-screenclip:");
+                let tones = self.st.pal;
                 util::thread("open", move || {
                     if shot {
                         // Our own panel should not be in the picture.
                         std::thread::sleep(Duration::from_millis(350));
                     }
                     let p = std::path::Path::new(&u);
-                    if !p.is_absolute() || !p.is_dir() || crate::rustshell::Tool::Explorer.start(Some(p)).is_err() {
+                    if !p.is_absolute() || !p.is_dir() || crate::rustshell::Tool::Explorer.start(Some(p), tones).is_err() {
                         util::open(&u);
                     }
                 });
@@ -368,8 +370,9 @@ impl App {
             Act::Reveal(p) => {
                 self.expect();
                 self.close(false);
+                let tones = self.st.pal;
                 util::thread("open", move || {
-                    if crate::rustshell::Tool::Explorer.start(Some(std::path::Path::new(&p))).is_err() {
+                    if crate::rustshell::Tool::Explorer.start(Some(std::path::Path::new(&p)), tones).is_err() {
                         util::reveal(&p);
                     }
                 });
@@ -459,6 +462,28 @@ impl App {
         self.poke(id, Poke::Hop(STEP));
         wins::activate(w);
     }
+    /// Bring the sound source forwards without minimizing an already focused window.
+    fn show_media(&mut self, source:&str, title:&str) {
+        use smooth_core::tasks::{media_target, MediaTarget};
+        let target=media_target(source,title,self.st.wins.iter().filter(|w|wins::exists(w.hwnd)).map(|w|(
+            w.hwnd,self.st.owner.get(&w.hwnd).map_or_else(||if w.aumid.is_empty(){w.exe.as_str()}else{w.aumid.as_str()},String::as_str),
+            w.aumid.as_str(),w.exe.as_str(),w.title.as_str()
+        )),self.st.active);
+        match target {
+            MediaTarget::Window(h)=>{
+                let owner=self.st.owner.get(&h).cloned();
+                self.close(false);
+                if let Some(id)=owner{self.poke(&id,Poke::Hop(STEP));}
+                wins::activate(h);
+            }
+            MediaTarget::Missing=>{
+                if let Some(id)=self.st.media_launch_id(source){self.show(&id);}
+                else{self.say(tr("Audio source unavailable"),tr("Windows did not provide an app window for this player"));}
+            }
+            MediaTarget::Ambiguous=>self.say(tr("Choose the audio source window"),tr("Windows cannot identify the exact browser profile")),
+        }
+    }
+
     fn launch(&mut self, id: String, admin: bool) {
         self.expect();
         self.close(false);

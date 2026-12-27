@@ -179,6 +179,7 @@ pub enum Act {
     Window(isize),
     CloseWindow(isize),
     Media(os::media::Cmd),
+    MediaSource(String, String),
     Timer(i64),
     Focus,
     TimerPause,
@@ -356,6 +357,7 @@ pub struct State {
     /// Local time in seconds.
     pub now: i64,
     pub user: String,
+    pub layout_lang: String,
 
     pub apps: Vec<os::apps::App>,
     pub wins: Vec<os::wins::Win>,
@@ -452,6 +454,7 @@ impl State {
             accent,
             now,
             user: String::new(),
+            layout_lang: crate::win::input_language(),
             apps: vec![],
             wins: vec![],
             owner: Default::default(),
@@ -563,6 +566,17 @@ impl State {
         let app = self.apps.iter().find(|a| a.id == *id).or_else(|| self.apps.iter().filter(|a| under(&a.id)).max_by_key(|a| a.id.len()));
         app.or_else(|| self.apps.iter().find(|a| !name.is_empty() && a.name == *name)).map_or(id, |a| &a.id).clone()
     }
+    /// Resolve a live media source to the same icon that its taskbar app uses.
+    pub fn media_icon_key(&self, source:&str)->String {
+        let windows=self.wins.iter().filter_map(|w|Some((self.owner.get(&w.hwnd)?.as_str(),w.aumid.as_str(),w.exe.as_str())));
+        smooth_core::tasks::media_owner(source,windows).map(str::to_owned)
+            .or_else(||self.media_launch_id(source)).unwrap_or_else(||source.into())
+    }
+    /// Only start an app whose identity is known to the Windows app catalog.
+    pub fn media_launch_id(&self, source:&str)->Option<String>{
+        smooth_core::tasks::media_owner(source,self.apps.iter().map(|a|(a.id.as_str(),a.id.as_str(),a.target.as_str()))).map(str::to_owned)
+    }
+
     pub fn app_name(&self, id: &str) -> String {
         if let Some(a) = self.app(id) {
             return a.name.clone();

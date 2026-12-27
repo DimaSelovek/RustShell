@@ -52,8 +52,9 @@ pub fn cover(ui: &mut Ui, r: Rect) {
         ui.p.image(&k.1, r, (r.h * 0.26).min(14.0), 1.0);
     } else {
         ui.p.fill(r, 10.0, ui.c.well);
-        ui.picture(&IconRef::App(t.app.clone()), r.center(r.w * 0.76, r.h * 0.76));
+        ui.picture(&IconRef::App(st.media_icon_key(&t.app)), r.center(r.w * 0.76, r.h * 0.76));
     }
+    super::home::media_source(ui,r);
 }
 
 pub fn play(ui: &mut Ui, r: Rect, playing: bool, compact: bool) {

@@ -11,8 +11,10 @@ use std::{io, path::Path, process::Command, rc::Rc};
 pub enum Tool { Explorer, Tasks }
 
 impl Tool {
-    pub fn start(self, path: Option<&Path>) -> io::Result<()> {
+    pub fn start(self, path: Option<&Path>, tones: smooth_core::color::Palette) -> io::Result<()> {
         let mut cmd = Command::new(std::env::current_exe()?);
+        // Pass the resolved palette even when the wallpaper or settings haven't been saved yet.
+        cmd.env("RUSTSHELL_TONES", crate::encode_tones(tones));
         match self {
             Self::Explorer => {
                 cmd.arg("--files");

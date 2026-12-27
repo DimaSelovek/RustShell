@@ -1,6 +1,5 @@
 [package]
 autobins = false
-build = false
 name = "rust-explorer"
 version = "0.1.0"
 edition = "2024"

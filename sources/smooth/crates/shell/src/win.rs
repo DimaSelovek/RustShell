@@ -236,6 +236,19 @@ pub fn register() -> Result<()> {
 fn home() -> HSTRING {
     smooth_platform::util::data_dir().as_os_str().into()
 }
+/// ISO language of the foreground thread's keyboard layout.
+pub fn input_language() -> String {
+    use windows::Win32::Globalization::{GetLocaleInfoW, LOCALE_SISO639LANGNAME};
+    unsafe {
+        let tid = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let lang = GetKeyboardLayout(tid).0 as usize as u32 & 0xffff;
+        let mut buf = [0u16; 12];
+        let n = GetLocaleInfoW(lang, LOCALE_SISO639LANGNAME, Some(&mut buf));
+        if n <= 1 { return "–".into(); }
+        String::from_utf16_lossy(&buf[..n as usize - 1]).to_uppercase()
+    }
+}
+
 /// The window that hears about the system. Never shown.
 pub fn host() -> Result<isize> {
     unsafe {

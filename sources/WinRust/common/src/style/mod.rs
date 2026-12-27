@@ -198,7 +198,7 @@ pub fn set_shell_tones(light: Pal, dark: Pal, prefer_dark: bool) {
     let _ = SHELL_TONES.set(([light, dark], prefer_dark));
 }
 
-fn shell_dark() -> Option<bool> {
+pub fn shell_dark() -> Option<bool> {
     let (_, dark) = SHELL_TONES.get()?;
     if own::active().is_some() || bar_style() != Style::Normal || custom_colors().is_some() {
         return None;

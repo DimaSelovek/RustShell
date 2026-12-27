@@ -461,21 +461,22 @@ fn codex() -> Option<Plan> {
     })
 }
 
-/// `screens`: the ones that need a blurred picture, as id, x, y, width, height.
+/// `screens`: legacy screens that need a frosted fallback, as id, x, y, width, height.
 pub fn wallpaper(link: &Link, main: (i32, i32), screens: Vec<(isize, i32, i32, i32, i32)>) {
     let link = link.clone();
     thread("wallpaper", move || {
         let small = os::wallpaper::pixels(&os::wallpaper::current(main.0, main.1), 320, 180);
         let accent = smooth_core::color::accent(&small.rgba());
-        let blurred = screens
+        let scenes = screens
             .into_iter()
             .map(|(id, x, y, w, h)| {
-                let mut p = os::wallpaper::pixels(&os::wallpaper::current(x + w / 2, y + h / 2), (w / 8).max(1) as u32, (h / 8).max(1) as u32);
-                p.blur(9);
+                let scale = (1920.0 / w.max(h) as f32).min(1.0);
+                let p = os::wallpaper::pixels(&os::wallpaper::current(x + w / 2, y + h / 2),
+                    (w as f32 * scale).max(1.0) as u32, (h as f32 * scale).max(1.0) as u32);
                 (id, p)
             })
             .collect();
-        link.send(Msg::Wallpaper(small, accent, blurred));
+        link.send(Msg::Wallpaper(small, accent, scenes));
     });
 }
 
