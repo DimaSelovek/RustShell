@@ -1,6 +1,6 @@
 # RustShell Material Expressive · 0.3.9 Preview · Windows 11 x64
 
-[Русский](README.md) · **[English](README.en.md)**
+<p align="center"><a href="README.md">Русский</a> | <a href="README.en.md"><strong>English</strong></a></p>
 
 **[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.9/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.9) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Build instructions](#credits-and-building)
 
