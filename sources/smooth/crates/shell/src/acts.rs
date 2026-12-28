@@ -50,7 +50,7 @@ impl App {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
-                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Start | What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
+                    let from = (self.st.cfg.bar.floating_panels && panel_owner(&w).is_some() || matches!(w, What::Start | What::Calendar | What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
             }

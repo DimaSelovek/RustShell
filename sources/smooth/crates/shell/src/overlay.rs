@@ -46,8 +46,10 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.classic || st.cfg.bar.floating_panels || *w == What::Start {
+    if st.cfg.bar.classic || st.cfg.bar.floating_panels {
         None
+    } else if *w == What::Widget(Island::Memory) && st.cfg.bar.meters_joined() {
+        Some(Island::Cpu)
     } else {
         panel_owner(w)
     }
@@ -58,7 +60,8 @@ pub fn panel_owner(w: &What) -> Option<Island> {
     match w {
         What::Start => Some(Island::Apps),
         What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
-        What::Quick(_) => Some(Island::Status),
+        What::Quick(_) | What::Weather | What::Calendar => Some(Island::Status),
+        What::Widget(i @ (Island::Cpu | Island::Memory)) => Some(*i),
         _ => None,
     }
 }
@@ -116,7 +119,7 @@ pub struct Shown {
     /// The colour preview outlives hover and the bar itself.
     pub picker: Option<Panel>,
     /// An island under the pointer while it is being dragged, and the pointer's place.
-    pub held: Option<(Island, f32)>,
+    pub held: Option<(Island, f32, isize)>,
     pub cargo: Option<Cargo>,
 }
 
@@ -259,6 +262,11 @@ impl Overlay {
         self.wall = None;
         let backdrop = match wall {
             _ if solid => Backdrop::Solid,
+            _ if st.pal.material => match st.cfg.look.material_blur {
+                smooth_core::config::MaterialBlur::Light => Backdrop::Material { sigma: 4.0, alpha: 0.76 },
+                smooth_core::config::MaterialBlur::Medium => Backdrop::Material { sigma: 13.0, alpha: 0.66 },
+                smooth_core::config::MaterialBlur::Off => Backdrop::Solid,
+            },
             _ if clear => Backdrop::Clear,
             Some(b) if !smooth_platform::util::win11() => {
                 let mut copy = smooth_platform::image::Pixels { w: b.w, h: b.h, bgra: b.bgra.clone() };
@@ -310,10 +318,21 @@ impl Overlay {
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
-        let grown = panel.as_ref().and_then(|p| Some((grows_from(st, &p.what)?, views::size(st, &sh, self.ctx, &p.what))));
-        let mut places = layout::islands(st, &sh, &mut self.ctx, grown);
+        let mut grown = panel.as_ref().and_then(|p| Some((grows_from(st, &p.what)?, views::size(st, &sh, self.ctx, &p.what))));
+        let mut places = layout::islands(st, &sh, &mut self.ctx, grown.filter(|g| g.0 != Island::Apps));
+        let mut separate_start = false;
+        if let Some((Island::Apps, size)) = grown {
+            if !layout::spread_start(st, self.ctx, &mut places, size) {
+                grown = None;
+                separate_start = true;
+            }
+        } else if let Some((owner, size)) = grown {
+            if st.cfg.bar.free_position && !layout::expand_free(st, self.ctx, &mut places, owner, size) {
+                grown = None;
+            }
+        }
         // Adding a pin changes the width of the whole bar. Keep the switches under the pointer.
-        if matches!(panel.as_ref().map(|p| &p.what), Some(What::Quick(Quick::Tray))) {
+        if !st.cfg.bar.free_position && matches!(panel.as_ref().map(|p| &p.what), Some(What::Quick(Quick::Tray))) {
             let old = self.surface(Slot::Bar(Island::Status)).filter(|s| s.what == What::Quick(Quick::Tray));
             if let (Some(old), Some((_, new))) = (old, places.iter().find(|p| p.0 == Island::Status)) {
                 let dx = old.rect.x - new.x;
@@ -328,8 +347,10 @@ impl Overlay {
                 p.1.x = ((self.ctx.w - p.1.w) / 2.0).round();
             }
         }
-        if let Some((i, x)) = shown.held {
-            if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
+        if let Some((i, x, _)) = shown.held.filter(|h| h.2 == self.m.id) {
+            if st.cfg.bar.free_position && !st.cfg.bar.classic {
+                layout::free_places(st, self.ctx, &mut places, Some((i, x)));
+            } else if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
                 p.1.x = x - p.1.w / 2.0;
             }
         }
@@ -346,11 +367,13 @@ impl Overlay {
             match old.iter().position(|b| b.0 == *i) {
                 Some(k) => {
                     let (_, mut s) = old.remove(k);
-                    let held = shown.held.is_some_and(|h| h.0 == *i);
+                    let held = shown.held.is_some_and(|h| h.0 == *i && h.2 == self.m.id);
                     let opens = matches!(s.what, What::Island(_)) && !matches!(what, What::Island(_));
                     // Growing swings a little, going back does not.
                     let spring = match panel {
                         _ if held || unseen => None,
+                        None if !matches!(s.what, What::Island(_)) => motion.retreat(),
+                        None if r.w == s.rect.w && r.h == s.rect.h => motion.follow(),
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
@@ -399,11 +422,12 @@ impl Overlay {
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify && !st.cfg.bar.classic).map(|i| i.1);
-        // Re-anchor Start after layout, including when a media card appears or disappears.
+        // Track the actual button as other islands appear, disappear or move.
         let mut panel = panel;
-        if let Some(p) = panel.as_mut().filter(|p| p.what == What::Start) {
-            if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == Island::Apps) {
-                if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(b.act, Act::Toggle(What::Start))) {
+        if let Some(p) = panel.as_mut().filter(|p| matches!(p.what, What::Start | What::Calendar)) {
+            let owner = if p.what == What::Calendar { Island::Status } else { Island::Apps };
+            if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == owner) {
+                if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == &p.what)) {
                     p.from = button.r.offset(bar.rect.x, bar.rect.y);
                 }
             }
@@ -415,6 +439,8 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
+                What::Start if separate_start => layout::popover(st, cx.ctx, rect(cx.ctx.w * 0.5, 0.0, 0.0, 0.0), s),
+                What::Calendar => layout::popover(st, cx.ctx, p.from, s),
                 w if panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
@@ -438,7 +464,17 @@ impl Overlay {
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
                     let origin = (at.0 * self.scale, at.1 * self.scale);
-                    if let Some(spring) = motion.panel().filter(|_| motion.expressive && !matches!(p.what, What::Tip(_) | What::Switcher)) {
+                    if p.what == What::Start {
+                        // Classic and floating layouts keep the dock visible. Unfold the
+                        // actual panel clip from the Start button, including Win-key opens.
+                        let target = s.glass.target();
+                        if motion.panel().is_some() && p.from.w > 0.0 {
+                            let button = px(p.from, self.scale);
+                            s.glass.move_to(smooth_compose::Shape { rect: button, radius: button.h * 0.5 }, None)?;
+                            s.glass.move_to(target, motion.panel())?;
+                        }
+                        s.glass.pop_in(origin, time)?;
+                    } else if let Some(spring) = motion.panel().filter(|_| motion.expressive && !matches!(p.what, What::Tip(_) | What::Switcher)) {
                         s.glass.spring_in(origin, time, spring)?;
                     } else {
                         s.glass.pop_in(origin, time)?;
@@ -447,7 +483,15 @@ impl Overlay {
                 }
                 (Some(_), None) => {
                     let s = slot.take().unwrap();
-                    s.glass.pop_out(motion.popover().mul_f32(0.8))?;
+                    if s.what == What::Start && motion.retreat().is_some() {
+                        if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == Island::Apps) {
+                            if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(b.act, Act::Toggle(What::Start))) {
+                                let rect = px(button.r.offset(bar.rect.x, bar.rect.y), self.scale);
+                                s.glass.move_to(smooth_compose::Shape { rect, radius: rect.h * 0.5 }, motion.retreat())?;
+                            }
+                        }
+                    }
+                    s.glass.pop_out(motion.popover().mul_f32(if s.what == What::Start { 1.35 } else { 0.8 }))?;
                     self.leaving.push((s, None));
                 }
                 (None, None) => {}
@@ -924,12 +968,37 @@ mod tests {
         for floating in [false, true, false] {
             st.cfg.bar.floating_panels = floating;
             assert_eq!(panel_owner(&What::Start), Some(Island::Apps));
+            assert_eq!(grows_from(&st, &What::Start), (!floating).then_some(Island::Apps));
+            st.cfg.bar.classic = true;
             assert_eq!(grows_from(&st, &What::Start), None);
+            st.cfg.bar.classic = false;
             for what in [What::Home, What::Clips, What::Code, What::Shot, What::Update] {
                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Pill));
             }
-            assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), (!floating).then_some(Island::Status));
+            for what in [What::Quick(Quick::Main), What::Weather, What::Calendar] {
+                assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Status));
+            }
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);
+        }
+    }
+    #[test]
+    fn both_combined_meters_expand_from_cpu_but_keep_their_own_views() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };
+        let mut st = State::new(Default::default(), look);
+        let cpu = What::Widget(Island::Cpu);
+        let mem = What::Widget(Island::Memory);
+        for combined in [false, true] {
+            st.cfg.bar.set_combined(combined);
+            for free in [false, true] {
+                st.cfg.bar.free_position = free;
+                for (classic, floating) in [(false, false), (true, false), (false, true)] {
+                    st.cfg.bar.classic = classic;
+                    st.cfg.bar.floating_panels = floating;
+                    assert_eq!(grows_from(&st, &cpu), (!classic && !floating).then_some(Island::Cpu));
+                    assert_eq!(grows_from(&st, &mem), (!classic && !floating).then_some(if combined { Island::Cpu } else { Island::Memory }));
+                    assert_ne!(cpu, mem);
+                }
+            }
         }
     }
     #[test]

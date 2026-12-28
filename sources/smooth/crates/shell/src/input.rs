@@ -37,8 +37,9 @@ pub enum Grab {
     Slide(Slide, Rect, bool),
     Text(Field, Slot),
     /// An app being moved along the bar.
-    App(String, isize),
-    Island(Island),
+    App(String, isize, bool),
+    PendingIsland(Island, f32),
+    Island(Island, f32),
     /// A window hanging on the pointer by its picture.
     Window,
 }
@@ -126,21 +127,21 @@ impl App {
                     return;
                 }
                 match (slot, drag.clone()) {
-                    (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG => {
+                    (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG && self.is_island(n, *slot) => {
                         let place = *place;
                         self.hide_tip();
                         self.feel(n, Slot::Bar(Island::Apps), place, None);
-                        self.grab = Grab::App(key, h);
+                        self.screens[n].magnify(None, self.motion);
+                        self.grab = Grab::App(key, h, false);
                         self.drag_app(n, x);
                     }
-                    (Slot::Bar(i), None) if far > ISLAND_DRAG && *i != Island::Pill && !self.st.cfg.bar.classic && self.shown.panel.is_none() => {
-                        let i = *i;
+                    (Slot::Bar(i), None) if far > ISLAND_DRAG && self.is_island(n, *slot) && !self.st.cfg.bar.classic && self.shown.panel.is_none() => {
+                        let (i, start) = (*i, *px);
                         let place = *place;
                         self.hide_tip();
                         self.squeeze(n, Slot::Bar(i), false);
                         self.feel(n, Slot::Bar(i), place, None);
-                        self.grab = Grab::Island(i);
-                        self.drag_island(n, i, x);
+                        self.start_island(n, i, start, x);
                     }
                     (Slot::Pop, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_))) => {
                         let (place, px, py) = (*place, *px, *py);
@@ -167,10 +168,12 @@ impl App {
                 self.place_caret(n, slot, f, x, true);
             }
             Grab::App(..) => self.drag_app(n, x),
-            Grab::Island(i) => {
-                let i = *i;
-                self.drag_island(n, i, x);
+            Grab::PendingIsland(i, start) => {
+                if (x - start).abs() > ISLAND_DRAG {
+                    self.start_island(n, *i, *start, x);
+                }
             }
+            Grab::Island(i, offset) => self.drag_island(n, *i, x - offset),
             Grab::Window => {}
         }
     }
@@ -223,7 +226,7 @@ impl App {
         let pointer = at.map(|(x, y)| (win, x, y));
         if hit.is_some() && self.pointer != pointer { self.eco_timer(false); }
         self.pointer = pointer;
-        let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
+        let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _))) && self.is_island(n, Slot::Bar(Island::Apps));
         if hit == self.hover {
             if let (true, Some((x, _))) = (over_apps, at) {
                 self.screens[n].lens_to(x);
@@ -351,6 +354,14 @@ impl App {
             return;
         }
         let Some((slot, place)) = hit else { return };
+        if let Slot::Bar(i) = slot {
+            if button == Button::Left && (place.is_none() || win::held(VK_SHIFT))
+                && !self.st.cfg.bar.classic && self.shown.panel.is_none() && self.is_island(n, slot) {
+                win::capture(Some(h));
+                self.grab = Grab::PendingIsland(i, x);
+                return;
+            }
+        }
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
@@ -467,11 +478,8 @@ impl App {
                 self.feel(n, slot, place, None);
             }
             Grab::Slide(s, ..) => self.slide_end(&s),
-            Grab::App(id, _) => self.drop_app(n, &id),
-            Grab::Island(..) => {
-                self.shown.held = None;
-                self.dirty |= topic::VIEW;
-            }
+            Grab::App(_, _, changed) => self.drop_app(n, changed),
+            Grab::Island(..) => self.drop_island(),
             Grab::Window => self.drop_window(),
             _ => {}
         }
@@ -483,7 +491,7 @@ impl App {
     /// The button was released where we could not see it.
     pub fn let_go(&mut self) {
         match std::mem::replace(&mut self.grab, Grab::None) {
-            Grab::None => {}
+            Grab::None | Grab::PendingIsland(..) => {}
             Grab::Press { win, slot, place, .. } => {
                 if let Some(n) = self.index(win) {
                     self.squeeze(n, slot, false);
@@ -491,15 +499,12 @@ impl App {
                 }
             }
             Grab::Slide(s, ..) => self.slide_end(&s),
-            Grab::App(id, win) => {
+            Grab::App(_, win, changed) => {
                 if let Some(n) = self.index(win) {
-                    self.drop_app(n, &id);
+                    self.drop_app(n, changed);
                 }
             }
-            Grab::Island(..) => {
-                self.shown.held = None;
-                self.dirty |= topic::VIEW;
-            }
+            Grab::Island(..) => self.drop_island(),
             Grab::Window => {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
@@ -554,12 +559,12 @@ impl App {
     }
 
     fn drag_app(&mut self, n: usize, x: f32) {
-        let Grab::App(id, _) = &self.grab else { return };
+        let Grab::App(id, ..) = &self.grab else { return };
         let id = id.clone();
         let scale = self.screens[n].scale;
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| {
             s.page.held = Some(id.clone());
-            s.page.carry(&id, x - s.rect.x, scale)
+            s.page.carry(&id, (x - s.rect.x).clamp(0.0, s.rect.w), scale)
         });
         // The others make room.
         let Some(s) = self.screens[n].surface(Slot::Bar(Island::Apps)) else { return };
@@ -570,21 +575,40 @@ impl App {
             let place = |st: &State, k: &str| st.order.iter().position(|o| o == k);
             if let (Some(a), Some(b)) = (place(&self.st, &id), place(&self.st, &centres[to].0)) {
                 move_item(&mut self.st.order, a, b);
-                self.windows();
+                let order = &self.st.order;
+                self.st.tasks.sort_by_key(|t| order.iter().position(|v| v == &t.id).unwrap_or(usize::MAX));
+                if let Grab::App(_, _, changed) = &mut self.grab { *changed = true; }
+                self.dirty |= topic::APPS;
             }
         }
     }
-    fn drop_app(&mut self, n: usize, _id: &str) {
+    fn drop_app(&mut self, n: usize, changed: bool) {
         let _ = self.screens[n].with(&self.st, self.motion, Slot::Bar(Island::Apps), |_, s| s.page.held = None);
         self.dirty |= topic::APPS;
         let pins: Vec<String> = self.st.order.iter().filter(|o| self.st.pins().contains(o)).cloned().collect();
-        if pins != self.st.pins() {
-            self.set(|c| c.bar.pins = Some(pins));
+        if changed {
+            let update_pins = pins != self.st.pins();
+            let order = smooth_core::tasks::remember_order(&self.st.cfg.bar.app_order, &self.st.order);
+            self.set(|c| {
+                c.bar.app_order = order;
+                if update_pins { c.bar.pins = Some(pins); }
+            });
         }
     }
+    fn start_island(&mut self, n: usize, i: Island, start: f32, x: f32) {
+        let offset = start - self.screens[n].island(i).map_or(start, |r| r.cx());
+        self.screens[n].magnify(None, self.motion);
+        self.grab = Grab::Island(i, offset);
+        self.drag_island(n, i, x - offset);
+    }
     fn drag_island(&mut self, n: usize, i: Island, x: f32) {
-        self.shown.held = Some((i, x));
+        let screen = &self.screens[n];
+        let width = screen.m.w as f32 / screen.scale;
+        let half = screen.island(i).map_or(0.0, |r| r.w.min(width) / 2.0);
+        let x = x.clamp(half, width - half);
+        self.shown.held = Some((i, x, screen.m.id));
         self.dirty |= topic::VIEW;
+        if self.st.cfg.bar.free_position { return; }
         // The first island to the right of the pointer comes after it.
         let next = self.screens[n].bar.iter().filter(|b| b.0 != i && b.1.rect.cx() > x).min_by(|a, b| a.1.rect.x.total_cmp(&b.1.rect.x)).map(|b| b.0);
         let mut order = self.st.cfg.bar.order.clone();
@@ -596,6 +620,20 @@ impl App {
         }
     }
 
+    fn drop_island(&mut self) {
+        let held = self.shown.held.take();
+        self.dirty |= topic::VIEW;
+        if !self.st.cfg.bar.free_position || self.st.cfg.bar.classic { return; }
+        let Some((i, x, monitor)) = held else { return };
+        let Some(screen) = self.screens.iter().find(|s| s.m.id == monitor) else { return };
+        let mut ctx = screen.ctx;
+        if ctx.w <= 0.0 { return; }
+        // Recreate the same solution as the preview, not the last animation frame.
+        let mut places = crate::layout::islands(&self.st, &self.gfx.shared, &mut ctx, None);
+        if !crate::layout::free_places(&self.st, ctx, &mut places, Some((i, x))) { return; }
+        let positions: Vec<_> = places.into_iter().map(|(i, r)| (i, (r.cx() / ctx.w).clamp(0.0, 1.0))).collect();
+        self.set(|c| c.bar.island_positions.extend(positions));
+    }
     fn wheel(&mut self, h: isize, delta: i32, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);

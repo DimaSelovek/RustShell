@@ -34,6 +34,8 @@ pub enum Backdrop {
     Clear,
     /// What is behind the window, blurred live by the compositor.
     Live,
+    /// Tonal Material surfaces keep a stronger scrim than clear glass.
+    Material { sigma: f32, alpha: f32 },
     /// The wallpaper, blurred once. Placed at the origin of the overlay.
     Wallpaper(CompositionBrush),
     Solid,
@@ -220,7 +222,7 @@ impl Glass {
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
         let clear = matches!(s.backdrop, Backdrop::Clear);
-        let glass = !matches!(s.backdrop, Backdrop::Solid);
+        let glass = !matches!(s.backdrop, Backdrop::Solid | Backdrop::Material { .. });
         // Clip the tint and blur together. Nothing fills the gap up to the rim.
         if glass {
             let inset = CLEAR_INSET * s.scale;
@@ -238,11 +240,15 @@ impl Glass {
         }
         match &s.backdrop {
             Backdrop::Clear => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid.alpha(0.0)))?)?,
-            Backdrop::Live => {
+            Backdrop::Live | Backdrop::Material { .. } => {
                 if let Ok(behind) = c.CreateHostBackdropBrush() {
                     // Raw blur washes colours out; put some life back.
                     let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                    let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
+                    let source = src.cast::<IGraphicsEffectSource>()?;
+                    let fx = match s.backdrop {
+                        Backdrop::Material { sigma, .. } => Effect::blur(source, sigma * s.scale),
+                        _ => Effect::saturation(source, if p.dark { 1.55 } else { 1.35 }),
+                    };
                     let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
                     brush.SetSourceParameter(h!("behind"), &behind)?;
                     self.backdrop.SetBrush(&brush)?;
@@ -254,7 +260,7 @@ impl Glass {
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
         }
         if let Some(f) = &*self.frost.borrow() {
-            let live = matches!(s.backdrop, Backdrop::Live);
+            let live = matches!(s.backdrop, Backdrop::Live | Backdrop::Material { .. });
             if live {
                 let src = CompositionEffectSourceParameter::Create(h!("below"))?;
                 let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
@@ -274,7 +280,10 @@ impl Glass {
             self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
             self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
         }
-        let tone = |v| tint_color(v, clear);
+        let tone = |v: Color| match s.backdrop {
+            Backdrop::Material { alpha, .. } => v.alpha(alpha),
+            _ => tint_color(v, clear),
+        };
         let tint = c.CreateLinearGradientBrush()?;
         tint.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
         tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;

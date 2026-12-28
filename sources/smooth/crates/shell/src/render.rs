@@ -41,6 +41,13 @@ pub fn run(args: &[String]) -> Result<()> {
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), has("liquid") || has("clear"), val("wall"), val("accent").and_then(Color::parse));
         st.cfg.bar.classic = has("classic");
+        if has("free") {
+            st.cfg.bar.free_position = true;
+            st.cfg.bar.show_rustshell = false;
+            st.cfg.bar.order = vec![Island::Cpu, Island::Pill, Island::Apps, Island::Status];
+            st.cfg.bar.island_positions = [(Island::Cpu, 0.075), (Island::Pill, 0.26), (Island::Apps, 0.56), (Island::Status, 0.89)].into_iter().collect();
+        }
+        if has("combined") { st.cfg.bar.set_combined(true); }
         if has("clear") { st.cfg.look.glass = smooth_core::config::Glass::Clear; }
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
@@ -110,6 +117,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "home" => What::Home,
+        "calendar" => What::Calendar,
         "month" => {
             st.month = true;
             st.tab = Tab::Todo;
@@ -438,7 +446,7 @@ fn clear_edge_keeps_the_live_background() -> Result<()> {
         st.cfg.look.glass = mode;
         let w = (r.w * scale) as u32;
         let h = (r.h * scale) as u32;
-        for backdrop in [Backdrop::Clear, Backdrop::Live, Backdrop::Solid, Backdrop::Clear] {
+        for backdrop in [Backdrop::Clear, Backdrop::Live, Backdrop::Material { sigma: 4.0, alpha: 0.76 }, Backdrop::Material { sigma: 13.0, alpha: 0.66 }, Backdrop::Solid, Backdrop::Clear] {
             native.style(&GlassStyle::new(&gfx, backdrop, scale, 0.0)?, &st.pal)?;
             native.move_to(Shape { rect: rect(0.0, 0.0, w as f32, h as f32), radius: 20.0 * scale }, None)?;
         }
@@ -480,7 +488,8 @@ fn material_controls_and_design_switching() -> Result<()> {
         frame.round_to(8.0, smooth_motion::Spring::new(44.0, 1.0))?;
         let wave = smooth_compose::parts::SeekWave::new(&gfx, rect(0.0, 0.0, 190.0, 20.0), 1.0, st.pal.accent)?;
         for v in [0.0, 0.5, 1.0] { wave.progress(v)?; }
-        for what in [What::Island(Island::Pill), What::Home, What::Start, What::Widget(Island::RustShell)] {
+        st.cfg.bar.set_combined(true);
+        for what in [What::Island(Island::Cpu), What::Island(Island::Pill), What::Home, What::Start, What::Widget(Island::RustShell)] {
             let (w, h) = views::size(&st, &gfx.shared, ctx, &what);
             let mut out = Out::default();
             gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
@@ -490,6 +499,11 @@ fn material_controls_and_design_switching() -> Result<()> {
                 out = ui.out;
             })?;
             match what {
+                What::Island(Island::Cpu) => {
+                    let cpu = out.spots.iter().find(|s| matches!(s.act, Act::Toggle(What::Widget(Island::Cpu)))).unwrap();
+                    let mem = out.spots.iter().find(|s| matches!(s.act, Act::Toggle(What::Widget(Island::Memory)))).unwrap();
+                    assert!(cpu.r.cx() < mem.r.cx());
+                }
                 What::Start => assert_eq!(out.spots.iter().filter(|s| matches!(s.act, Act::Scope(_))).count(), 4),
                 What::Widget(_) => assert_eq!(out.knobs.len(), 9),
                 _ => {
@@ -891,6 +905,49 @@ fn media_source_click_works_in_both_designs() -> Result<()> {
             if what==What::Island(Island::Pill) {
                 assert!(out.spots.iter().any(|s|matches!(s.act,Act::Toggle(What::Home))));
             }
+        }
+    }
+    Ok(())
+}
+#[test]
+fn clock_opens_a_standalone_month_even_when_home_calendar_is_off() -> Result<()> {
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)?; }
+    let _queue=unsafe {CreateDispatcherQueueController(DispatcherQueueOptions{dwSize:size_of::<DispatcherQueueOptions>() as u32,threadType:DQTYPE_THREAD_CURRENT,apartmentType:DQTAT_COM_STA})?};
+    let gfx=Gfx::new()?;
+    for liquid in [true,false] {
+        let mut st=demo(true,liquid,None,None);
+        st.cfg.home.calendar=false;
+        st.month=false;
+        st.code=None;
+        for classic in [false,true] {
+            st.cfg.bar.classic=classic;
+            let ctx=Ctx{apps:8,monitor:1,w:1366.0,h:768.0};
+            let render=|what:What, st:&State| -> Result<Out> {
+                let (w,h)=views::size(st,&gfx.shared,ctx,&what);
+                let mut out=Out::default();
+                gfx.offscreen(w.ceil() as u32,h.ceil() as u32,1.0,|p|{
+                    let mut ui=Ui::new(p,st,ctx);views::draw(&mut ui,&what);out=ui.out;
+                })?;
+                Ok(out)
+            };
+            let status=render(What::Island(Island::Status),&st)?;
+            let clock=status.spots.iter().find(|s|matches!(s.act,Act::Toggle(What::Calendar))).expect("clock must target calendar");
+            let hit=status.spots.iter().rev().find(|s|s.r.contains(clock.r.cx(),clock.r.cy())).unwrap();
+            assert!(matches!(hit.act,Act::Toggle(What::Calendar)));
+            let pill=render(What::Island(Island::Pill),&st)?;
+            assert!(pill.spots.iter().any(|s|matches!(s.act,Act::Toggle(What::Home))));
+            let calendar=render(What::Calendar,&st)?;
+            assert_eq!(calendar.spots.iter().filter(|s|matches!(s.role,Role::Radio(_)) && matches!(s.act,Act::Day(_))).count(),42);
+            assert!(calendar.spots.iter().any(|s|matches!(s.act,Act::Day(d) if d==st.day.add_months(1))));
+            assert!(calendar.spots.iter().any(|s|matches!(s.act,Act::Day(d) if d==st.day.add_months(-1))));
+            assert!(calendar.spots.iter().any(|s|matches!(s.act,Act::Field(Field::Agenda))));
+            assert!(calendar.spots.iter().all(|s|!matches!(s.act,Act::Media(_) | Act::MediaSource(..))));
+            let (body,total)=calendar.body.expect("scrolling events viewport");
+            assert!(body.h>=119.0 && total>=40.0);
+            let original_size=views::size(&st,&gfx.shared,ctx,&What::Calendar);
+            let old_day=st.day; st.day=st.day.add(1);
+            assert_eq!(original_size,views::size(&st,&gfx.shared,ctx,&What::Calendar));
+            st.day=old_day;
         }
     }
     Ok(())

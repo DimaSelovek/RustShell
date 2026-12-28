@@ -22,7 +22,8 @@ pub fn classic_rect(st: &State, ctx: Ctx) -> Rect {
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let classic = st.cfg.bar.classic;
-    let grown = if classic { None } else { grown };
+    let requested = grown;
+    let grown = if classic || st.cfg.bar.free_position { None } else { grown };
     let gap = if classic { 2.0 } else if st.pal.material { 4.0 } else { GAP };
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
@@ -30,7 +31,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // Keep the user's position in the order even when all favourite apps are closed.
     items.retain(|i| i.kind != Island::Tray || i.w > 0.0);
     // Hide only the idle greeting. Notifications and expanded panels still need this slot.
-    if !st.cfg.general.greeting && st.pill() == crate::state::Pill::Idle && !matches!(grown, Some((Island::Pill, _))) {
+    if !st.cfg.general.greeting && st.pill() == crate::state::Pill::Idle && !matches!(requested, Some((Island::Pill, _))) {
         items.retain(|i| i.kind != Island::Pill);
     }
     // The apps take what the others leave.
@@ -103,7 +104,88 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         // Panels grow away from the edge.
         (p.kind, rect(p.x, if bottom { line + rest / 2.0 - h } else { line - rest / 2.0 }, p.w, h))
     };
-    placed.into_iter().map(place).collect()
+    let mut places: Vec<_> = placed.into_iter().map(place).collect();
+    if st.cfg.bar.free_position { free_places(st, *ctx, &mut places, None); }
+    places
+}
+
+/// Apply saved fractional centres to the fitted row. The drag itself is only a preview;
+/// the final solution is saved once by the input handler at mouse release.
+pub fn free_places(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], held: Option<(Island, f32)>) -> bool {
+    let gap = if st.pal.material { 4.0 } else { GAP };
+    let mut targets: Vec<_> = places.iter().map(|(i, r)| {
+        let centre = held.filter(|h| h.0 == *i).map(|h| h.1).or_else(|| st.cfg.bar.island_positions.get(i).map(|x| *x * ctx.w)).unwrap_or(r.cx());
+        Placed { kind: *i, x: centre - r.w * 0.5, w: r.w }
+    }).collect();
+    if !smooth_core::layout::free_row(&mut targets, ctx.w, gap, MARGIN, held.map(|h| h.0)) { return false; }
+    let old = places.to_vec();
+    for (out, target) in places.iter_mut().zip(targets) {
+        let Some((i, r)) = old.iter().find(|p| p.0 == target.kind) else { continue };
+        *out = (*i, rect(target.x, r.y, r.w, r.h));
+    }
+    true
+}
+
+/// Expand a free-positioned island temporarily without rewriting the saved placement.
+/// Prefer to keep every island; when there is no space open a separate panel instead.
+pub fn expand_free(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, owner: Island, size: (f32, f32)) -> bool {
+    let Some(at) = places.iter().position(|p| p.0 == owner) else { return false };
+    let mut next = places.clone();
+    let r = next[at].1;
+    let height = size.1.min(ctx.h - 2.0 * MARGIN);
+    next[at].1 = rect(r.cx() - size.0 * 0.5, if st.cfg.bar.edge == Edge::Bottom { r.bottom() - height } else { r.y }, size.0, height);
+    if !free_places(st, ctx, &mut next, Some((owner, r.cx()))) { return false; }
+    *places = next;
+    true
+}
+/// Keep every visible neighbour of Start. Use the spare space on each side
+/// independently, so a wide clock or player cannot push the other end off screen.
+/// On a narrow display leave the dock intact and put Start on a separate row.
+pub fn spread_start(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], size: (f32, f32)) -> bool {
+    let Some(at) = places.iter().position(|p| p.0 == Island::Apps) else { return false };
+    let gap = if st.pal.material { 4.0 } else { GAP };
+    let space = |side: &[(Island, Rect)]| MARGIN + side.iter().map(|p| p.1.w + gap).sum::<f32>();
+    let left = space(&places[..at]);
+    let right = space(&places[at + 1..]);
+    // Never squeeze the search results or let an asymmetric dock shove Start off centre.
+    let width = size.0;
+    let x = (ctx.w - width) / 2.0;
+    if x < left || ctx.w - x - width < right {
+        // If the full-width panel cannot fit between the neighbours, keep their original
+        // sizes and spread the collapsed dock, then open a separate centred popover.
+        let total = places.iter().map(|p| p.1.w).sum::<f32>();
+        let slots = places.len().saturating_sub(1);
+        let spare = ctx.w - MARGIN * 2.0 - total;
+        if slots > 0 && spare >= gap * slots as f32 {
+            let pitch = spare / slots as f32;
+            let mut x = MARGIN;
+            for (_, r) in places {
+                r.x = x;
+                x += r.w + pitch;
+            }
+        }
+        return false;
+    }
+    let (before, tail) = places.split_at_mut(at);
+    let (start, after) = tail.split_first_mut().unwrap();
+    let r = &mut start.1;
+    if st.cfg.bar.edge == Edge::Bottom { r.y = r.bottom() - size.1; }
+    r.x = x;
+    r.w = width;
+    r.h = size.1;
+    let left_gap = gap + (x - left) / before.len().max(1) as f32;
+    let right_gap = gap + (ctx.w - x - width - right) / after.len().max(1) as f32;
+    let mut edge = MARGIN;
+    for (_, r) in before {
+        r.x = edge;
+        edge = r.right() + left_gap;
+    }
+    let mut edge = ctx.w - MARGIN;
+    for (_, r) in after.iter_mut().rev() {
+        r.x = edge - r.w;
+        edge = r.x - right_gap;
+    }
+    true
 }
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
@@ -257,6 +339,60 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn free_positions_scale_and_gaps_survive_temporary_status_expansion() {
+        let sh = shared();
+        for width in [1920.0, 1366.0, 1080.0] {
+            let (mut ctx, mut st) = screen(width, 1080.0);
+            st.cfg.bar.free_position = true;
+            st.cfg.bar.order = vec![Island::Cpu, Island::Apps, Island::Status];
+            st.cfg.bar.island_positions = [(Island::Cpu, 0.07), (Island::Apps, 0.50), (Island::Status, 0.86)].into_iter().collect();
+            let normal = islands(&st, &sh, &mut ctx, None);
+            assert!(normal.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+            assert!(normal.iter().all(|p| p.1.x >= MARGIN - 0.01 && p.1.right() <= width - MARGIN + 0.01));
+            let mut expanded = normal.clone();
+            assert!(expand_free(&st, ctx, &mut expanded, Island::Status, (396.0, 540.0)));
+            assert_eq!(expanded.len(), normal.len());
+            assert_eq!(expanded.iter().find(|p| p.0 == Island::Status).unwrap().1.h, 540.0);
+            assert!(expanded.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+            assert_eq!(normal, islands(&st, &sh, &mut ctx, None));
+        }
+    }
+    #[test]
+    fn expanding_start_is_centred_and_spreads_both_sides() {
+        for design in [smooth_core::config::Design::Liquid, smooth_core::config::Design::Material] {
+            for edge in [Edge::Top, Edge::Bottom] {
+                let (ctx, mut st) = screen(1920.0, 1080.0);
+                st.cfg.look.design = design;
+                st.cfg.bar.edge = edge;
+                let y = if edge == Edge::Bottom { 1030.0 } else { 8.0 };
+                let mut places = vec![(Island::Cpu, rect(260.0, y, 150.0, 40.0)), (Island::Pill, rect(420.0, y, 300.0, 40.0)), (Island::Apps, rect(730.0, y, 320.0, 40.0)), (Island::Desktop, rect(1060.0, y, 40.0, 40.0)), (Island::Status, rect(1110.0, y, 310.0, 40.0))];
+                let widths = places.iter().map(|p| p.1.w).collect::<Vec<_>>();
+                assert!(spread_start(&st, ctx, &mut places, (692.0, 620.0)));
+                assert_eq!(places[2].1.cx(), ctx.w / 2.0);
+                assert_eq!(places[2].1.w, 692.0);
+                assert_eq!(places[0].1.x, MARGIN);
+                assert_eq!(places.last().unwrap().1.right(), ctx.w - MARGIN);
+                assert!(places.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+                assert!(places.iter().enumerate().all(|(i, p)| i == 2 || p.1.w == widths[i]));
+                assert!(places.iter().all(|p| p.1.x >= MARGIN && p.1.right() <= ctx.w - MARGIN && p.1.y >= 0.0 && p.1.bottom() <= ctx.h));
+            }
+        }
+    }
+    #[test]
+    fn wide_or_asymmetric_dock_keeps_all_islands_and_centres_a_separate_start() {
+        let (ctx, st) = screen(1080.0, 1920.0);
+        let mut places = vec![(Island::Pill, rect(40.0, 1870.0, 280.0, 40.0)), (Island::Apps, rect(330.0, 1870.0, 310.0, 40.0)), (Island::Status, rect(650.0, 1870.0, 270.0, 40.0))];
+        let original = places.clone();
+        assert!(!spread_start(&st, ctx, &mut places, (640.0, 700.0)));
+        assert!(places.iter().zip(original.iter()).all(|(a,b)| a.0 == b.0 && a.1.w == b.1.w && a.1.h == b.1.h));
+        assert!(places.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+        assert_eq!(places[0].1.x, MARGIN);
+        assert!((places[2].1.right() - (ctx.w - MARGIN)).abs() < 0.01);
+        let r = popover(&st, ctx, rect(ctx.w * 0.5, 0.0, 0.0, 0.0), (640.0, 700.0));
+        assert_eq!(r.cx(), ctx.w * 0.5);
+        assert!(r.bottom() < places[0].1.y);
     }
     #[test]
     fn start_and_search_share_an_anchor() {

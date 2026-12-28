@@ -27,6 +27,33 @@ pub fn row<K: Copy>(items: &[Item<K>], width: f32, gap: f32) -> Vec<Placed<K>> {
     out
 }
 
+/// Pack the independently desired positions, preserving free space where possible.
+/// The held island has priority, and neighbours move only as far as necessary.
+/// Returns false without changing anything if the entire visible row cannot fit.
+pub fn free_row<K: Copy + PartialEq>(p: &mut [Placed<K>], width: f32, gap: f32, margin: f32, held: Option<K>) -> bool {
+    if p.is_empty() { return true; }
+    let total = p.iter().map(|r| r.w).sum::<f32>() + gap * p.len().saturating_sub(1) as f32;
+    if !total.is_finite() || total > width - 2.0 * margin + 0.001 { return false; }
+    p.sort_by(|a, b| (a.x + a.w * 0.5).total_cmp(&(b.x + b.w * 0.5)));
+    fn pack<K>(p: &mut [Placed<K>], left: f32, right: f32, gap: f32) {
+        let mut x = left;
+        for r in p.iter_mut() { r.x = r.x.max(x); x = r.x + r.w + gap; }
+        let mut x = right;
+        for r in p.iter_mut().rev() { r.x = r.x.min(x - r.w); x = r.x - gap; }
+    }
+    if let Some(at) = held.and_then(|k| p.iter().position(|r| r.kind == k)) {
+        let left = margin + p[..at].iter().map(|r| r.w + gap).sum::<f32>();
+        let right = width - margin - p[at].w - p[at + 1..].iter().map(|r| r.w + gap).sum::<f32>();
+        let (before, tail) = p.split_at_mut(at);
+        let (pivot, after) = tail.split_first_mut().unwrap();
+        pivot.x = pivot.x.clamp(left, right.max(left));
+        pack(before, margin, pivot.x - gap, gap);
+        pack(after, pivot.x + pivot.w + gap, width - margin, gap);
+    } else {
+        pack(p, margin, width - margin, gap);
+    }
+    true
+}
 /// One island of a row takes a different width and the others make room for it. `hold` says which
 /// point of it stays where it was: 0 is the left edge, 1 the right one. Who no longer fits is left out.
 pub fn grow<K: Copy + PartialEq>(row: &[Placed<K>], who: K, w: f32, hold: f32, width: f32, gap: f32, margin: f32) -> Vec<Placed<K>> {
@@ -64,13 +91,13 @@ pub fn fit_apps(count: usize, slot: f32, pad: f32, room: f32) -> usize {
 }
 
 /// Where a dragged thing belongs, given the centres of all things in order (its own included).
-/// A neighbour gives way only once the pointer passes its centre.
+/// Cross halfway with a small dead band to prevent jitter at slot boundaries.
 pub fn drop_index(centres: &[f32], from: usize, x: f32) -> usize {
     let mut i = from;
-    while i + 1 < centres.len() && x > centres[i + 1] {
+    while i + 1 < centres.len() && x > (centres[i] + centres[i + 1]) * 0.5 + 3.0 {
         i += 1;
     }
-    while i > 0 && x < centres[i - 1] {
+    while i > 0 && x < (centres[i] + centres[i - 1]) * 0.5 - 3.0 {
         i -= 1;
     }
     i
@@ -109,6 +136,27 @@ mod tests {
         p.windows(2).all(|w| (w[1].x - w[0].x - w[0].w - 8.0).abs() < 1e-3)
     }
     #[test]
+    fn independently_positioned_islands_keep_gaps_and_prioritise_the_held_one() {
+        let mut p = [Placed{kind:'a', x:30.0,w:100.0}, Placed{kind:'b',x:400.0,w:120.0}, Placed{kind:'c',x:900.0,w:80.0}];
+        let old=p;
+        assert!(free_row(&mut p, 1000.0, 8.0, 8.0, None));
+        assert_eq!(p,old);
+        p[1].x=74.0;
+        assert!(free_row(&mut p, 1000.0, 8.0, 8.0, Some('b')));
+        assert_eq!(p[1].kind,'b');
+        assert_eq!(p[1].x,116.0);
+        assert_eq!(p[2],old[2]);
+        p[1].x=940.0;
+        assert!(free_row(&mut p, 1000.0, 8.0, 8.0, Some('b')));
+        assert_eq!(p[2].kind,'b');
+        assert_eq!(p[2].x,872.0);
+        assert!(p.windows(2).all(|s| s[0].x+s[0].w+8.0<=s[1].x+0.001));
+        assert!(p[0].x>=8.0 && p[2].x+p[2].w<=992.0);
+        let before=p;
+        assert!(!free_row(&mut p, 200.0, 8.0, 8.0, None));
+        assert_eq!(p,before);
+    }
+    #[test]
     fn the_row_is_centred_whatever_is_in_it() {
         for items in [vec![it('p', 230.0)], vec![it('s', 232.0), it('p', 230.0), it('a', 346.0), it('i', 96.0)], vec![it('p', 200.0), it('a', 300.0)]] {
             let p = row(&items, 1920.0, 8.0);
@@ -144,7 +192,10 @@ mod tests {
     #[test]
     fn neighbours_wait_for_the_pointer() {
         let c = [20.0, 60.0, 100.0, 140.0];
-        assert_eq!(drop_index(&c, 1, 95.0), 1);
+        assert_eq!(drop_index(&c, 1, 81.0), 1);
+        assert_eq!(drop_index(&c, 1, 84.0), 2);
+        assert_eq!(drop_index(&c, 2, 79.0), 2);
+        assert_eq!(drop_index(&c, 2, 76.0), 1);
         assert_eq!(drop_index(&c, 1, 101.0), 2);
         assert_eq!(drop_index(&c, 1, 500.0), 3);
         assert_eq!(drop_index(&c, 3, 19.0), 0);

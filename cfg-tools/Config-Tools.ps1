@@ -6,8 +6,9 @@ param(
 $ErrorActionPreference='Stop'
 $allowed=[ordered]@{
  general=@('auto_sleep','greeting','sleep_seconds','language','size','replace_taskbar','win_key','alt_tab','win_e','task_manager_key','media_keys','clips_key','clock','week_starts_monday')
- look=@('design','theme','glass','tint','accent','style','speed','marquee','album_colour')
- bar=@('classic','edge','show_desktop','show_rustshell','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
+ look=@('design','theme','glass','material_blur','tint','accent','style','speed','marquee','album_colour')
+ bar=@('classic','combine_meters','free_position','edge','show_desktop','show_rustshell','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
+ 'bar.island_positions'=@('rust-shell','status','pill','apps','memory','cpu','disk','network','ai','github','screen-time','wallpaper','tray','desktop')
  home=@('media','timer','stash','todo','notifications','calendar','focus_minutes')
  search=@('engine','files','recent','all_apps')
  games=@('step_aside')
@@ -17,7 +18,7 @@ function Read-Allowed([string]$path){
  foreach($line in [IO.File]::ReadAllLines($path)){
    if($line -match '^\s*\[([A-Za-z0-9_.-]+)\]\s*$'){ $section=$Matches[1]; continue }
    if(!$allowed.Contains($section)){continue}
-   if($line -match '^\s*([a-z_][a-z_0-9]*)\s*=\s*(.+?)\s*$'){
+   if($line -match '^\s*([a-z_][a-z_0-9-]*)\s*=\s*(.+?)\s*$'){
      $key=$Matches[1]; $val=$Matches[2]
      if($allowed[$section] -contains $key -and $val -cmatch '^(?:true|false|-?[0-9]+(?:\.[0-9]+)?|"[A-Za-z0-9#_-]*")$'){
        if(!$map.Contains($section)){ $map[$section]=[ordered]@{} }
@@ -41,7 +42,7 @@ if($Action -eq 'Export'){
  if($map.Count -eq 0){throw 'No portable settings found.'}
  if(Test-Path -LiteralPath $File){$File=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($File))) ('RustShell-export-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.cfg')}
  $out=[Collections.Generic.List[string]]::new()
- $out.Add('# RustShell 0.3.7 portable settings; personal data excluded.')
+ $out.Add('# RustShell 0.3.8 portable settings; personal data excluded.')
  foreach($section in $map.Keys){$out.Add('');$out.Add("[$section]");foreach($key in $map[$section].Keys){$out.Add("$key = $($map[$section][$key])")}}
  [IO.File]::WriteAllLines($File,$out,[Text.UTF8Encoding]::new($false))
  Write-Host "Exported: $File"
@@ -58,7 +59,7 @@ if($Action -eq 'Export'){
      if($line -match '^\s*\[([A-Za-z0-9_.-]+)\]\s*$'){
        $next=$Matches[1]; Add-Missing $out $map $section $seen; $section=$next; $sections[$section]=$true; $out.Add($line); continue
      }
-     if($map.Contains($section) -and $line -match '^\s*([a-z_][a-z_0-9]*)\s*='){
+     if($map.Contains($section) -and $line -match '^\s*([a-z_][a-z_0-9-]*)\s*='){
        $key=$Matches[1]; if($map[$section].Contains($key)){ $out.Add("$key = $($map[$section][$key])");$seen["$section.$key"]=$true;continue }
      }
      $out.Add($line)

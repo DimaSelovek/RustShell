@@ -50,6 +50,7 @@ choice!(
     DiskShows { Free, Activity }
 );
 choice!(Design { Material, Liquid });
+choice!(MaterialBlur { Off, Light, Medium });
 choice!(Glass { Live, Clear, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -166,6 +167,7 @@ pub struct Look {
     pub design: Design,
     pub theme: Theme,
     pub glass: Glass,
+    pub material_blur: MaterialBlur,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
@@ -184,6 +186,12 @@ pub struct Bar {
     pub classic: bool,
     pub edge: Edge,
     pub order: Vec<Island>,
+    /// Independently positioned islands, with centres relative to the monitor width.
+    pub free_position: bool,
+    pub island_positions: BTreeMap<Island, f32>,
+    pub combine_meters: bool,
+    /// Explicit ordering after a drag, independent of which apps are pinned.
+    pub app_order: Vec<String>,
     pub show_desktop: bool,
     /// Whether the quick RustShell controls island is drawn. Its position stays saved.
     pub show_rustshell: bool,
@@ -225,7 +233,29 @@ impl Bar {
 }
 
 impl Bar {
-    pub fn island_visible(&self, island: Island) -> bool { island != Island::RustShell || self.show_rustshell }
+    pub fn meters_joined(&self) -> bool {
+        self.combine_meters && self.order.contains(&Island::Cpu) && self.order.contains(&Island::Memory)
+    }
+
+    pub fn set_combined(&mut self, on: bool) {
+        self.combine_meters = on;
+        if on {
+            for i in [Island::Cpu, Island::Memory] {
+                if !self.order.contains(&i) {
+                    let at = self.order.iter().position(|k| matches!(k, Island::Cpu | Island::Memory)).unwrap_or(0);
+                    self.order.insert(at, i);
+                }
+            }
+        }
+    }
+
+    pub fn island_visible(&self, island: Island) -> bool {
+        match island {
+            Island::RustShell => self.show_rustshell,
+            Island::Memory => !self.meters_joined(),
+            _ => true,
+        }
+    }
     pub const ICON_SIZE_MIN: f32 = 16.0;
     pub const ICON_SIZE_MAX: f32 = 32.0;
 }
@@ -342,6 +372,7 @@ impl Default for Look {
             design: Design::Material,
             theme: Theme::Auto,
             glass: Glass::Live,
+            material_blur: MaterialBlur::Off,
             tint: 0.62,
             accent: String::new(),
             font: String::new(),
@@ -357,6 +388,10 @@ impl Default for Bar {
         use Island::*;
         Self {
             classic: false,
+            combine_meters: false,
+            free_position: false,
+            island_positions: BTreeMap::new(),
+            app_order: vec![],
             edge: Edge::Bottom,
             order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, Desktop],
             show_desktop: true,
@@ -463,6 +498,8 @@ impl Config {
         let mut seen = std::collections::HashSet::new();
         let desktop = self.bar.show_desktop;
         self.bar.order.retain(|i| (*i != Island::Desktop || desktop) && seen.insert(*i));
+        self.bar.island_positions.retain(|_, v| v.is_finite());
+        for v in self.bar.island_positions.values_mut() { *v = v.clamp(0.0, 1.0); }
         if !matches!(self.general.sleep_seconds, 10 | 30 | 120) { self.general.sleep_seconds = 30; }
         for (must, at) in [(Island::RustShell, usize::MAX), (Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
@@ -497,6 +534,23 @@ impl Config {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn free_position_roundtrips_and_sanitises_centres() {
+        let mut cfg = Config::default();
+        assert!(!cfg.bar.free_position);
+        let order = cfg.bar.order.clone();
+        cfg.bar.free_position = true;
+        cfg.bar.island_positions.insert(Island::Cpu, 0.075);
+        cfg.bar.island_positions.insert(Island::Status, 1.6);
+        cfg.bar.island_positions.insert(Island::Memory, f32::NAN);
+        cfg.repair();
+        let saved = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+        assert_eq!(saved.bar.island_positions, cfg.bar.island_positions);
+        assert_eq!(saved.bar.island_positions[&Island::Status], 1.0);
+        assert!(!saved.bar.island_positions.contains_key(&Island::Memory));
+        assert_eq!(saved.bar.order, order);
+        assert!(saved.bar.free_position);
+    }
+    #[test]
     fn design_round_trip_preserves_glass_settings() {
         let mut cfg = Config::parse("[look]\nglass = 'wallpaper'\ntint = 0.47");
         assert_eq!(cfg.look.design, Design::Material);
@@ -524,6 +578,22 @@ mod tests {
         assert_eq!(cfg.bar.order, before);
     }
 
+    #[test]
+    fn combined_meter_keeps_the_original_slots() {
+        let mut cfg = Config::default();
+        let order = cfg.bar.order.clone();
+        cfg.bar.set_combined(true);
+        assert!(cfg.bar.island_visible(Island::Cpu));
+        assert!(!cfg.bar.island_visible(Island::Memory));
+        let mut read = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert!(read.bar.meters_joined());
+        read.bar.set_combined(false);
+        assert_eq!(read.bar.order, order);
+        assert!(read.bar.island_visible(Island::Memory));
+        read.bar.order.retain(|i| !matches!(i, Island::Cpu | Island::Memory));
+        read.bar.set_combined(true);
+        assert!(read.bar.meters_joined());
+    }
     #[test]
     fn classic_taskbar_is_opt_in_and_preserves_island_preferences() {
         let mut cfg = Config::parse("[bar]\nmagnify = true\nfloating_panels = false");

@@ -32,6 +32,31 @@ pub fn arrange(order: &mut Vec<String>, pins: &[String], windows: &[(isize, Stri
     order.iter().filter(|id| !hidden.contains(id)).map(|id| Task { id: id.clone(), windows: windows.iter().filter(|w| w.1 == *id).map(|w| w.0).collect(), pinned: pins.contains(id) }).collect()
 }
 
+/// Restore the user's slots even when windows were reopened in a different order.
+pub fn apply_order(order: &mut [String], tasks: &mut [Task], preferred: &[String]) {
+    if preferred.is_empty() { return; }
+    let rank = |id: &String| preferred.iter().position(|v| v == id).unwrap_or(usize::MAX);
+    order.sort_by_key(rank);
+    tasks.sort_by_key(|t| rank(&t.id));
+}
+
+/// Keep the slots of recently closed apps, without pinning them.
+pub fn remember_order(old: &[String], active: &[String]) -> Vec<String> {
+    let mut current = active.iter();
+    let mut result = Vec::new();
+    let mut remaining = 256usize.saturating_sub(active.len());
+    for id in old {
+        if active.contains(id) {
+            if let Some(next) = current.next() { result.push(next.clone()); }
+        } else if remaining > 0 {
+            result.push(id.clone());
+            remaining -= 1;
+        }
+    }
+    result.extend(current.cloned());
+    result
+}
+
 /// The window of an app to bring forward when one of its messages is clicked: the one in use, or else the
 /// one that was used last. `windows` are front to back.
 pub fn to_show(windows: &[isize], active: isize) -> Option<isize> {
@@ -187,6 +212,23 @@ mod tests {
     }
     fn ids(t: &[Task]) -> String {
         t.iter().map(|t| t.id.as_str()).collect()
+    }
+    #[test]
+    fn moving_a_running_app_survives_restart_without_pinning_it() {
+        let saved = remember_order(&s(&["a", "z", "b"]), &s(&["b", "x", "a"]));
+        assert_eq!(saved, s(&["b", "z", "x", "a"]));
+        let pins = s(&["a", "b"]);
+        let mut order = vec![];
+        let mut t = arrange(&mut order, &pins, &[(1, "x".into())], &[]);
+        apply_order(&mut order, &mut t, &saved);
+        assert_eq!(ids(&t), "bxa");
+        assert!(!t[1].pinned);
+        let mut t = arrange(&mut order, &pins, &[], &[]);
+        apply_order(&mut order, &mut t, &saved);
+        assert_eq!(ids(&t), "ba");
+        let mut t = arrange(&mut order, &pins, &[(2, "x".into()), (3, "z".into())], &s(&["b"]));
+        apply_order(&mut order, &mut t, &saved);
+        assert_eq!(ids(&t), "zxa");
     }
     #[test]
     fn a_message_shows_the_window_in_use() {

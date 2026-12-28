@@ -193,6 +193,16 @@ unsafe fn lend_tasks(h: HWND) {
 }
 
 const RAISE: usize = 1;
+// Some already-running applications miss the first notification while the shell and Explorer
+// settle. Two bounded, one-shot retries restore their live icons without restarting apps.
+const RETRY_FIRST: usize = 2;
+const RETRY_LAST: usize = 3;
+const RETRIES: [(usize, u32); 2] = [(RETRY_FIRST, 1800), (RETRY_LAST, 5500)];
+fn request_icons() {
+    unsafe {
+        let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
+    }
+}
 
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
@@ -216,7 +226,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                                 events.push((host.post.clone(), Event::Icons(host.icons.clone())));
                             }
                         }
-                        None => ok = LRESULT(0),
+                        // The native tray may already know an icon that our new host has not seen yet.
+                        None => {},
                     }
                     if r.what <= MODIFY && r.flags & NIF_INFO.0 != 0 && !r.info.is_empty() {
                         events.push((host.post.clone(), Event::Balloon { hwnd: r.hwnd, title: r.title.clone(), body: r.info.clone() }));
@@ -232,6 +243,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 // Explorer raises its own window now and then; whoever is in front gets the icons.
                 if FindWindowW(w!("Shell_TrayWnd"), None).is_ok_and(|f| f != h) {
                     let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+                if matches!(w.0, RETRY_FIRST | RETRY_LAST) {
+                    let _ = KillTimer(Some(h), w.0);
+                    request_icons();
+                    return LRESULT(0);
                 }
                 let dead = HOST.with_borrow_mut(|host| {
                     let host = host.as_mut()?;
@@ -279,7 +295,8 @@ pub fn start(post: Post<Event>) {
         let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         WINDOW.store(id(h), Relaxed);
         SetTimer(Some(h), RAISE, 2000, None);
-        let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
+        for (timer, delay) in RETRIES { SetTimer(Some(h), timer, delay, None); }
+        request_icons();
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             DispatchMessageW(&m);

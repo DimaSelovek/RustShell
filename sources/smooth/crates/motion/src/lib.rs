@@ -163,7 +163,7 @@ impl Motion {
     }
     /// The pill growing into a panel, an island opening.
     pub fn panel(&self) -> Option<Spring> {
-        if self.expressive { self.spring(19.5, 0.80) } else { self.spring(15.0, 0.78) }
+        if self.expressive { self.spring(18.5, 0.72) } else { self.spring(15.0, 0.78) }
     }
     /// Shrinking back never overshoots: a bounce on the way out reads as a glitch.
     pub fn retreat(&self) -> Option<Spring> {
@@ -171,7 +171,7 @@ impl Motion {
     }
     /// Selection rings, dragged things finding their place, icon magnification.
     pub fn follow(&self) -> Option<Spring> {
-        if self.expressive { self.spring(26.5, 0.88) } else { self.spring(22.0, 0.82) }
+        if self.expressive { self.spring(27.5, 0.74) } else { self.spring(22.0, 0.82) }
     }
     pub fn content_in(&self) -> Duration {
         self.time(150.0)
@@ -186,8 +186,8 @@ impl Motion {
     /// what is close swings the most, so the bar looks fullest where the pointer is.
     pub fn emerge(&self, near: f32) -> Option<Spring> {
         let near = near.clamp(0.0, 1.0);
-        // Keep Expressive's spatial wave, but avoid the exaggerated 13% icon rebound.
-        let damping = if self.expressive { 0.80 - 0.08 * near } else { 0.78 - 0.24 * near };
+        // The nearest icons lead the wave. Keep the rest quieter.
+        let damping = if self.expressive { 0.77 - 0.10 * near } else { 0.78 - 0.24 * near };
         self.spring(23.0 + 4.0 * near, damping)
     }
     /// Going back over it.
@@ -200,7 +200,7 @@ impl Motion {
     }
     /// Something small that was let go, or has just appeared.
     pub fn bounce(&self) -> Option<Spring> {
-        if self.expressive { self.spring(37.4, 0.72) } else { self.spring(25.0, 0.42) }
+        if self.expressive { self.spring(37.4, 0.60) } else { self.spring(25.0, 0.42) }
     }
     /// What hangs on the pointer swings back.
     pub fn swing(&self) -> Option<Spring> {
@@ -241,9 +241,11 @@ mod tests {
         let open = m.panel().unwrap();
         assert!(m.feedback().unwrap().omega > m.follow().unwrap().omega);
         assert!(m.follow().unwrap().omega > open.omega);
-        assert!((0.01..0.03).contains(&open.overshoot()));
+        assert!((0.035..0.045).contains(&open.overshoot()));
+        assert!((0.08..0.11).contains(&m.bounce().unwrap().overshoot()));
+        assert!(m.follow().unwrap().overshoot() > 0.02);
         assert!(m.retreat().unwrap().overshoot() == 0.0);
-        assert!(m.emerge(1.0).unwrap().overshoot() < 0.04);
+        assert!(m.emerge(1.0).unwrap().overshoot() < 0.065);
         assert!(m.emerge(1.0).unwrap().overshoot() > m.emerge(0.0).unwrap().overshoot());
         let calm = Motion { style: Style::Calm, ..m };
         assert_eq!(calm.bounce().unwrap().overshoot(), 0.0);

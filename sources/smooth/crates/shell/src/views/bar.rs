@@ -87,9 +87,17 @@ pub fn draw(ui: &mut Ui, i: Island) {
             Island::Pill | Island::Status => c.solid.mix(c.accent, 0.12),
             _ => c.solid,
         };
+        // Keep pastel controls legible, let neutral islands show the shared backdrop.
+        let tone = if st.look.transparency && st.cfg.look.material_blur != smooth_core::config::MaterialBlur::Off
+            && matches!(i, Island::Cpu | Island::Apps | Island::Status | Island::Network | Island::Disk | Island::Tray) {
+            tone.alpha(0.35)
+        } else { tone };
         ui.p.fill(area, radius, tone);
     }
     let sh = ui.p.shared();
+    if i == Island::Cpu && st.cfg.bar.meters_joined() && !st.eco.asleep {
+        return island(&mut Flow { ui: Some(ui), sh, c, x: 0.0, h }, st, ctx, i);
+    }
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
         let s = ui.spot(a, &whole.0, radius, whole.1);
@@ -294,6 +302,29 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let c = f.c;
     let day = Date::of(st.now);
     match i {
+        Island::Cpu if st.cfg.bar.meters_joined() => {
+            let memory = st.stats.mem_used as f32 / st.stats.mem_total.max(1) as f32;
+            for (kind, glyph, level) in [(Island::Cpu, g::CPU, st.stats.cpu), (Island::Memory, g::MEMORY, memory)] {
+                let x = f.x;
+                f.gap(11.0);
+                f.icon(glyph, 15.0, if kind == Island::Cpu { c.accent } else { c.text });
+                f.gap(5.0);
+                let label = if kind == Island::Memory && st.stats.mem_total == 0 { "—".into() } else { percent(level) };
+                f.sized(&label, "100%", 12.5, 600, c.text);
+                f.gap(8.0);
+                if let Some(ui) = &mut f.ui {
+                    if kind == Island::Memory {
+                        ui.p.fill(rect(x, (f.h - 18.0) / 2.0, 1.0, 18.0), 0.5, c.line);
+                    }
+                    let (name, action) = whole(st, kind).unwrap();
+                    let spot = ui.spot(rect(x, 0.0, f.x - x, f.h), &name, 16.0, action);
+                    spot.detail = detail(st, kind);
+                    spot.tip = Some(format!("{} · {}", name, spot.detail));
+                    spot.alt = Act::Open(What::Menu(Menu::Bar));
+                }
+            }
+            return;
+        }
         Island::Cpu if c.material => {
             f.gap(11.0);
             f.icon(g::CPU, 15.0, c.text);
@@ -391,7 +422,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 }
             });
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
-            chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
+            chunk(f, tr("Calendar"), now, Act::Toggle(What::Calendar), &mut |f| {
                 if st.cfg.bar.classic {
                     let clock = st.clock(minutes(st.now));
                     let date = format!("{:02}.{:02}.{}", day.d, day.m, day.y);

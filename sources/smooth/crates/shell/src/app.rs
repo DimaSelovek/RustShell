@@ -1141,7 +1141,11 @@ impl App {
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {
-        self.st.pal.material || !self.st.look.transparency || self.st.cfg.look.glass == Glass::Solid
+        if !self.st.look.transparency { return true; }
+        if self.st.pal.material {
+            return self.st.cfg.look.material_blur == smooth_core::config::MaterialBlur::Off || !util::win11();
+        }
+        self.st.cfg.look.glass == Glass::Solid
     }
     fn wallpaper_glass(&self) -> bool {
         !self.solid() && self.st.cfg.look.glass != Glass::Clear && !util::win11()
@@ -1348,7 +1352,10 @@ impl App {
             smooth_core::tasks::pins_first(&mut st.order, &pins);
             self.pins_were.clone_from(&pins);
         }
-        let tasks = smooth_core::tasks::arrange(&mut st.order, &pins, &pairs, &st.cfg.bar.hidden_apps);
+        let mut tasks = smooth_core::tasks::arrange(&mut st.order, &pins, &pairs, &st.cfg.bar.hidden_apps);
+        if !matches!(self.grab, crate::input::Grab::App(..)) {
+            smooth_core::tasks::apply_order(&mut st.order, &mut tasks, &st.cfg.bar.app_order);
+        }
         for id in owner.values() {
             if id.contains(":\\") && !st.apps.iter().any(|a| a.id == *id) && !st.names.contains_key(id) {
                 st.names.insert(id.clone(), util::file_stem(id));
@@ -1539,8 +1546,9 @@ impl App {
             None => self.here(),
         });
         let island = match &what {
+            What::Widget(Island::Memory) if self.st.cfg.bar.meters_joined() => Island::Cpu,
             What::Widget(i) => *i,
-            What::Weather | What::Quick(_) => Island::Status,
+            What::Weather | What::Calendar | What::Quick(_) => Island::Status,
             What::Start | What::Windows(_) => Island::Apps,
             _ => Island::Pill,
         };
@@ -1606,9 +1614,9 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
-            What::Home => {
-                self.st.day = self.st.today();
+            What::Home | What::Calendar => {
                 self.st.now = util::local_now();
+                self.st.day = self.st.today();
             }
             What::Quick(q) => {
                 self.st.mode = power::mode();
@@ -2082,7 +2090,7 @@ impl App {
             self.st.github.clear();
             self.later(Tick::Github, 0);
         }
-        if was.bar.pins != now.bar.pins || was.bar.hidden_apps != now.bar.hidden_apps {
+        if was.bar.pins != now.bar.pins || was.bar.app_order != now.bar.app_order || was.bar.hidden_apps != now.bar.hidden_apps {
             self.windows();
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
@@ -2155,6 +2163,86 @@ pub fn start(run: Run) -> Result<()> {
     // For dragging things onto the bar.
     unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
     App::new(run)?.main_loop();
+    Ok(())
+}
+
+/// Exercise native composition and input with a separate, disposable profile.
+#[test]
+#[ignore = "requires an interactive desktop and a disposable SMOOTH_HOME"]
+fn expressive_bar_round_trip() -> Result<()> {
+    assert!(std::env::var_os("SMOOTH_HOME").is_some());
+    assert!(!file("config.toml").exists());
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let _queue = unsafe { CreateDispatcherQueueController(DispatcherQueueOptions {
+        dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA
+    })? };
+    unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
+    let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 })?;
+    a.set(|c| {
+        c.look.design = smooth_core::config::Design::Material;
+        c.look.material_blur = smooth_core::config::MaterialBlur::Light;
+        c.bar.order = vec![Island::Cpu, Island::Apps, Island::Pill, Island::Memory, Island::Status];
+        c.bar.set_combined(true);
+        c.bar.pins = Some(vec!["demo-a".into(), "demo-b".into()]);
+        c.bar.magnify = false;
+    });
+    a.restyle();
+    a.refresh(topic::ALL);
+    let slot = Slot::Bar(Island::Apps);
+    let h = a.screens[0].input;
+    let k = a.screens[0].scale;
+    let px = |x: f32| (x * k).round() as i32;
+    assert!(a.screens[0].island(Island::Memory).is_none());
+    let bar = a.screens[0].surface(slot).unwrap();
+    let icons: Vec<_> = bar.page.out.spots.iter().filter(|s| s.drag.is_some()).collect();
+    let (x, y) = (px(bar.rect.x + icons[0].r.cx()), px(bar.rect.y + icons[0].r.cy()));
+    let end = px(bar.rect.x + icons[1].r.cx());
+    let second = icons[1].drag.clone().unwrap();
+    a.input(Ev::Press(h, win::Button::Left, x, y));
+    a.input(Ev::Move(h, end, y));
+    a.refresh(topic::APPS);
+    a.input(Ev::Release(h, win::Button::Left, end, y));
+    assert_eq!(a.st.cfg.bar.app_order.first(), Some(&second));
+    a.refresh(topic::ALL);
+    let cpu = a.screens[0].island(Island::Cpu).unwrap();
+    let (x, y) = (px(cpu.cx() - 12.0), px(cpu.cy()));
+    let end = px(a.screens[0].island(Island::Apps).unwrap().cx() + 15.0);
+    a.input(Ev::Press(h, win::Button::Left, x, y));
+    a.input(Ev::Move(h, end, y));
+    a.refresh(topic::ALL);
+    a.input(Ev::Release(h, win::Button::Left, end, y));
+    assert_eq!(a.st.cfg.bar.order[0], Island::Apps);
+    for (classic, floating) in [(false, false), (false, true), (true, false)] {
+        a.set(|c| { c.bar.classic = classic; c.bar.floating_panels = floating; });
+        a.refresh(topic::ALL);
+        // Changing the classic layout recreates the native input window.
+        let h = a.screens[0].input;
+        let bar = a.screens[0].surface(slot).unwrap();
+        let button = bar.page.out.spots.iter().find(|s| matches!(s.act, Act::Toggle(What::Start))).unwrap();
+        let (x, y) = (px(bar.rect.x + button.r.cx()), px(bar.rect.y + button.r.cy()));
+        let height = bar.rect.h;
+        a.input(Ev::Press(h, win::Button::Left, x, y));
+        a.input(Ev::Release(h, win::Button::Left, x, y));
+        a.refresh(topic::ALL);
+        assert_eq!(a.panel(), Some(&What::Start), "classic={classic}, floating={floating}");
+        let target = if classic || floating { Slot::Pop } else { slot };
+        let open = a.screens[0].surface(target).expect("Start surface");
+        assert_eq!(open.what, What::Start);
+        assert!(open.rect.h > height);
+        let now = Instant::now();
+        let current = open.glass.shape(now).rect.h;
+        let final_h = open.glass.target().rect.h;
+        println!("classic={classic}, floating={floating}, height {current:.0} -> {final_h:.0}");
+        if a.motion.panel().is_some() {
+            assert!(current < final_h, "Start skipped the opening animation");
+            assert!((open.glass.shape(now + Duration::from_secs(2)).rect.h - final_h).abs() < 1.0);
+        }
+        assert_eq!(a.front(), Some((0, target)));
+        a.close(false);
+        a.refresh(topic::ALL);
+        assert_eq!(a.screens[0].surface(slot).unwrap().what, What::Island(Island::Apps));
+        assert_eq!(a.screens[0].island(Island::Apps).unwrap().h, height);
+    }
     Ok(())
 }
 

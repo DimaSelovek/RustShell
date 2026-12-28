@@ -324,6 +324,9 @@ fn rows(l: &mut List, p: Page) {
                     let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                     l.ui.slider(r, (cfg.look.tint - 0.3) / 0.65, None, tr("Tint"), Slide::Tint);
                 }
+            } else {
+                l.pick(tr("Material blur"), tr("Uses Windows transparency effects"),
+                    picks!(cfg.look.material_blur, look.material_blur; tr("No blur") => MaterialBlur::Off, tr("Light blur") => MaterialBlur::Light, tr("Medium blur") => MaterialBlur::Medium));
             }
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
@@ -351,6 +354,10 @@ fn rows(l: &mut List, p: Page) {
                 );
             }
             if !cfg.bar.classic {
+                l.toggle(tr("Free island placement"), tr("Move islands anywhere along the bar; positions are saved"), cfg.bar.free_position, |c| c.bar.free_position ^= true);
+                if cfg.bar.free_position {
+                    l.button(tr("Reset island positions"), tr("Return to the centred row without turning off free placement"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.island_positions.clear())));
+                }
                 l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
             }
             l.pick(
@@ -367,13 +374,15 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr(if cfg.bar.classic { "Taskbar items" } else { "Islands" }));
             l.toggle(tr("Show RustShell island"), tr("Quick controls are available here even when the island is hidden"), cfg.bar.show_rustshell, |c| c.bar.show_rustshell ^= true);
             l.button(tr("RustShell controls"), "", tr("Open settings"), Act::Open(What::Settings(Page::General)));
-            if !cfg.bar.classic { l.note(tr("Drag islands along the bar to arrange them.")); }
+            if !cfg.bar.classic { l.note(tr(if cfg.bar.free_position { "Drag islands to leave gaps. Shift-drag to move the entire app group." } else { "Drag islands to reorder them. Shift-drag to move the entire app group." })); }
+            l.toggle(tr("Combine CPU and memory"), tr("Each half opens its own details"), cfg.bar.meters_joined(), |c| c.bar.set_combined(!c.bar.meters_joined()));
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
                 if i == Island::Desktop {
                     l.toggle(island_name(i), "", cfg.bar.show_desktop, |c| c.bar.show_desktop ^= true);
                     continue;
                 }
+                if cfg.bar.meters_joined() && matches!(i, Island::Cpu | Island::Memory) { continue; }
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
