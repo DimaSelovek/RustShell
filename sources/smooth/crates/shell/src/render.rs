@@ -118,6 +118,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "home" => What::Home,
         "calendar" => What::Calendar,
+        "language" => What::Language,
         "month" => {
             st.month = true;
             st.tab = Tab::Todo;
@@ -703,6 +704,11 @@ fn demo(dark: bool, liquid: bool, wall: Option<&str>, accent: Option<Color>) -> 
     (st.now, st.day) = (day.at(16 * 60 + 29), day);
     st.user = "Ada Nowak".into();
     st.layout_lang = "RU".into();
+    st.layout_hkl = 0x04190419;
+    st.input_layouts = vec![
+        crate::win::InputLayout { hkl: 0x04090409, code: "EN".into(), name: "English (United States)".into() },
+        crate::win::InputLayout { hkl: 0x04190419, code: "RU".into(), name: "Русский".into() },
+    ];
     let picture = match wall {
         Some(f) => os::image::load(f, if accent.is_some() { 4096 } else { 480 }).ok(),
         None => None,
@@ -948,6 +954,44 @@ fn clock_opens_a_standalone_month_even_when_home_calendar_is_off() -> Result<()>
             let old_day=st.day; st.day=st.day.add(1);
             assert_eq!(original_size,views::size(&st,&gfx.shared,ctx,&What::Calendar));
             st.day=old_day;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn language_chip_opens_a_status_chooser_and_selects_exact_layout() -> Result<()> {
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)?; }
+    let _queue=unsafe {CreateDispatcherQueueController(DispatcherQueueOptions{dwSize:size_of::<DispatcherQueueOptions>() as u32,threadType:DQTYPE_THREAD_CURRENT,apartmentType:DQTAT_COM_STA})?};
+    let gfx=Gfx::new()?;
+    for liquid in [true,false] {
+        let mut st=demo(true,liquid,None,None);
+        let ctx=Ctx{apps:8,monitor:1,w:1366.0,h:768.0};
+        for classic in [false,true] {
+            st.cfg.bar.classic=classic;
+            let what=What::Island(Island::Status);
+            let (w,h)=views::size(&st,&gfx.shared,ctx,&what);
+            let mut out=Out::default();
+            gfx.offscreen(w.ceil() as u32,h.ceil() as u32,1.0,|p|{
+                let mut ui=Ui::new(p,&st,ctx);views::draw(&mut ui,&what);out=ui.out;
+            })?;
+            let chip=out.spots.iter().find(|s|matches!(s.act,Act::Toggle(What::Language))).expect("language chip");
+            let hit=out.spots.iter().rev().find(|s|s.r.contains(chip.r.cx(),chip.r.cy())).unwrap();
+            assert!(matches!(hit.act,Act::Toggle(What::Language)));
+            let panel=What::Language;
+            let (w,h)=views::size(&st,&gfx.shared,ctx,&panel);
+            gfx.offscreen(w.ceil() as u32,h.ceil() as u32,1.0,|p|{
+                let mut ui=Ui::new(p,&st,ctx);views::draw(&mut ui,&panel);out=ui.out;
+            })?;
+            let (area,total)=out.body.expect("layout list");
+            assert!(area.h>=total);
+            assert!(out.spots.iter().any(|s|matches!(&s.act,Act::Url(url) if url=="ms-settings:typing")));
+            gfx.offscreen(area.w.ceil() as u32,total.ceil() as u32,1.0,|p|{
+                let mut ui=Ui::new(p,&st,ctx);views::body(&mut ui,&panel);out=ui.out;
+            })?;
+            assert_eq!(out.spots.iter().filter(|s|matches!(s.act,Act::InputLayout(_))).count(),2);
+            assert!(out.spots.iter().any(|s|matches!(s.act,Act::InputLayout(0x04190419)) && matches!(s.role,Role::Radio(true))));
+            assert!(out.spots.iter().any(|s|matches!(s.act,Act::InputLayout(0x04090409)) && matches!(s.role,Role::Radio(false))));
         }
     }
     Ok(())

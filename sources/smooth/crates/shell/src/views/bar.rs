@@ -394,7 +394,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
-            chunk(f, tr("Keyboard layout"), tr("Win + Space").into(), Act::Url("ms-settings:typing".into()), &mut |f| {
+            chunk(f, tr("Keyboard layout"), tr("Win + Space").into(), Act::Toggle(What::Language), &mut |f| {
                 f.add(32.0, |ui, r| {
                     let chip = r.center(32.0, 21.0);
                     ui.p.fill(chip, 7.0, c.accent.alpha(0.17));

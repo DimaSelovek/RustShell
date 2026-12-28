@@ -60,7 +60,7 @@ pub fn panel_owner(w: &What) -> Option<Island> {
     match w {
         What::Start => Some(Island::Apps),
         What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
-        What::Quick(_) | What::Weather | What::Calendar => Some(Island::Status),
+        What::Quick(_) | What::Weather | What::Calendar | What::Language => Some(Island::Status),
         What::Widget(i @ (Island::Cpu | Island::Memory)) => Some(*i),
         _ => None,
     }
@@ -424,8 +424,8 @@ impl Overlay {
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify && !st.cfg.bar.classic).map(|i| i.1);
         // Track the actual button as other islands appear, disappear or move.
         let mut panel = panel;
-        if let Some(p) = panel.as_mut().filter(|p| matches!(p.what, What::Start | What::Calendar)) {
-            let owner = if p.what == What::Calendar { Island::Status } else { Island::Apps };
+        if let Some(p) = panel.as_mut().filter(|p| matches!(p.what, What::Start | What::Calendar | What::Language)) {
+            let owner = if matches!(p.what, What::Calendar | What::Language) { Island::Status } else { Island::Apps };
             if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == owner) {
                 if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == &p.what)) {
                     p.from = button.r.offset(bar.rect.x, bar.rect.y);
@@ -975,7 +975,7 @@ mod tests {
             for what in [What::Home, What::Clips, What::Code, What::Shot, What::Update] {
                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Pill));
             }
-            for what in [What::Quick(Quick::Main), What::Weather, What::Calendar] {
+            for what in [What::Quick(Quick::Main), What::Weather, What::Calendar, What::Language] {
                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Status));
             }
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);

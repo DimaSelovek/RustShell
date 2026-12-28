@@ -3,6 +3,7 @@ pub mod bar;
 pub mod clips;
 pub(crate) mod expressive;
 pub mod home;
+pub mod language;
 pub mod menu;
 pub mod quick;
 pub mod settings;
@@ -52,6 +53,7 @@ pub fn title(st: &State, w: &What) -> String {
     match w {
         What::Home => tr("Home").into(),
         What::Calendar => tr("Calendar").into(),
+        What::Language => tr("Keyboard layout").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips => tr("Clipboard").into(),
@@ -90,6 +92,7 @@ pub fn topics(w: &What) -> u32 {
         What::Widget(_) => VIEW,
         What::Home => MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | LISTS | EDIT | VIEW | UPDATE,
         What::Calendar => AGENDA | CLOCK | EDIT | VIEW,
+        What::Language => CLOCK | VIEW,
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
@@ -165,6 +168,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Island(i) => bar::size(st, sh, ctx, *i),
         What::Home => home::size(st, ctx),
         What::Calendar => home::calendar_size(st, ctx),
+        What::Language => language::size(st, ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
         What::Clips => clips::size(ctx),
@@ -196,7 +200,7 @@ pub fn radius(st: &State, w: &What, h: f32) -> f32 {
     if st.pal.material {
         match w {
             What::Island(_) => return h * 0.5,
-            What::Home | What::Calendar | What::Quick(_) | What::Widget(_) => return 20.0,
+            What::Home | What::Calendar | What::Language | What::Quick(_) | What::Widget(_) => return 20.0,
             What::Start | What::Settings(_) => return 30.0,
             _ => {}
         }
@@ -216,6 +220,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
         What::Calendar => home::draw_calendar(ui),
+        What::Language => language::draw(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),
         What::Clips => clips::draw(ui),
@@ -243,6 +248,7 @@ pub fn body(ui: &mut Ui, w: &What) {
     match w {
         What::Home => home::body(ui),
         What::Calendar => home::calendar_body(ui),
+        What::Language => language::body(ui),
         What::Start => start::body(ui),
         What::Clips => clips::body(ui),
         What::Quick(q) => quick::body(ui, *q),

@@ -40,6 +40,7 @@ pub enum Tick {
     Eco,
     Minute,
     Layout,
+    LayoutApply,
     Second,
     Stats,
     /// Something the pill shows has run out.
@@ -184,6 +185,8 @@ pub struct App {
     pub soft: bool,
     /// Whose keyboard it was before a panel took it.
     before: isize,
+    // Layout requests are checked after the foreground app has handled them.
+    pending_layout: Option<(isize, isize, u8)>,
     active: bool,
     tray_menu: Option<TrayMenu>,
     passing: Option<Passing>,
@@ -288,6 +291,7 @@ impl App {
             focus_name: String::new(),
             soft: false,
             before: 0,
+            pending_layout: None,
             passing: None,
             active: false,
             tray_menu: None,
@@ -524,13 +528,15 @@ impl App {
             Tick::Layout => {
                 self.after(Tick::Layout, 350);
                 if self.visible && !self.game {
-                    let lang = win::input_language();
-                    if self.st.layout_lang != lang {
-                        self.st.layout_lang = lang;
+                    let hkl = win::input_layout(if self.panel() == Some(&What::Language) { self.input_layout_target() } else { 0 });
+                    if self.st.layout_hkl != hkl {
+                        self.st.layout_hkl = hkl;
+                        self.st.layout_lang = win::layout_code(hkl);
                         self.dirty |= topic::CLOCK;
                     }
                 }
             }
+            Tick::LayoutApply => self.apply_input_layout(),
             Tick::Minute => {
                 self.st.now = util::local_now();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
@@ -1548,7 +1554,7 @@ impl App {
         let island = match &what {
             What::Widget(Island::Memory) if self.st.cfg.bar.meters_joined() => Island::Cpu,
             What::Widget(i) => *i,
-            What::Weather | What::Calendar | What::Quick(_) => Island::Status,
+            What::Weather | What::Calendar | What::Language | What::Quick(_) => Island::Status,
             What::Start | What::Windows(_) => Island::Apps,
             _ => Island::Pill,
         };
@@ -1578,6 +1584,15 @@ impl App {
             self.prepare(&what);
         }
         self.dirty |= topic::VIEW;
+        if what == What::Language {
+            // Like the native language indicator, never take the keyboard away
+            // from the application whose language is about to be changed.
+            self.soft = true;
+            if !self.run.hands_off && self.screens.iter().any(|s| s.input == wins::foreground()) && self.before != 0 && wins::exists(self.before) {
+                wins::activate(self.before);
+            }
+            return;
+        }
         if what != What::Switcher && !self.run.hands_off {
             if let Some(h) = self.screen(monitor).map(|s| s.input) {
                 let front = wins::foreground();
@@ -1614,6 +1629,12 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Language => {
+                let hkl = win::input_layout(self.input_layout_target());
+                self.st.layout_hkl = hkl;
+                self.st.layout_lang = win::layout_code(hkl);
+                self.st.input_layouts = win::input_layouts();
+            }
             What::Home | What::Calendar => {
                 self.st.now = util::local_now();
                 self.st.day = self.st.today();
@@ -1654,6 +1675,52 @@ impl App {
             }
             _ => {}
         }
+    }
+    // The glass temporarily takes keyboard focus. The choice belongs to the app
+    // the user was typing in, never the shell's own input window.
+    fn input_layout_target(&self) -> isize {
+        let front = wins::foreground();
+        let target = if self.screens.iter().any(|s| s.input == front) { self.before } else { front };
+        if target != 0 && wins::exists(target) { target } else { 0 }
+    }
+
+    pub fn choose_input_layout(&mut self, hkl: isize) {
+        if self.panel() != Some(&What::Language) || !self.st.input_layouts.iter().any(|l| l.hkl == hkl) { return; }
+        let target = self.input_layout_target();
+        self.close(true);
+        if target == 0 {
+            self.say(tr("Windows did not allow it"), tr("Keyboard layout"));
+            return;
+        }
+        self.pending_layout = Some((target, hkl, 0));
+        // Let any prior glass focus restoration settle before sending the request.
+        self.after(Tick::LayoutApply, 50);
+    }
+
+    fn apply_input_layout(&mut self) {
+        let Some((target, hkl, phase)) = self.pending_layout.take() else { return };
+        let front = wins::foreground();
+        // Never send a layout change to a different app or a game.
+        if self.game || self.run.hands_off || front == 0 || !wins::exists(target)
+            || wins::root_owner(front) != wins::root_owner(target) { return; }
+        let actual = win::input_layout(front);
+        if actual == hkl {
+            self.st.layout_hkl = actual;
+            self.st.layout_lang = win::layout_code(actual);
+            self.dirty |= topic::CLOCK;
+            return;
+        }
+        if phase < 2 {
+            // First try the focused control, as the Windows language bar does.
+            // If it ignores the request, retry once at the top-level window.
+            let _ = win::request_input_layout(front, hkl, phase == 1);
+            self.pending_layout = Some((target, hkl, phase + 1));
+            self.after(Tick::LayoutApply, 180);
+        } else {
+            // Posting a message is not proof the app accepted the change.
+            self.say(tr("Windows did not allow it"), tr("Keyboard layout"));
+        }
+        self.after(Tick::Layout, 80);
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {

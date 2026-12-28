@@ -236,16 +236,68 @@ pub fn register() -> Result<()> {
 fn home() -> HSTRING {
     smooth_platform::util::data_dir().as_os_str().into()
 }
-/// ISO language of the foreground thread's keyboard layout.
-pub fn input_language() -> String {
-    use windows::Win32::Globalization::{GetLocaleInfoW, LOCALE_SISO639LANGNAME};
+/// A Windows input locale. Keep HKL, not just the language code.
+#[derive(Clone, Debug)]
+pub struct InputLayout {
+    pub hkl: isize,
+    pub code: String,
+    pub name: String,
+}
+
+pub fn input_layout(window: isize) -> isize {
     unsafe {
-        let tid = GetWindowThreadProcessId(GetForegroundWindow(), None);
-        let lang = GetKeyboardLayout(tid).0 as usize as u32 & 0xffff;
-        let mut buf = [0u16; 12];
-        let n = GetLocaleInfoW(lang, LOCALE_SISO639LANGNAME, Some(&mut buf));
-        if n <= 1 { return "–".into(); }
-        String::from_utf16_lossy(&buf[..n as usize - 1]).to_uppercase()
+        let h = if window == 0 { GetForegroundWindow() } else { hwnd(window) };
+        let tid = GetWindowThreadProcessId(h, None);
+        GetKeyboardLayout(tid).0 as isize
+    }
+}
+
+fn locale_text(hkl: isize, kind: u32) -> String {
+    use windows::Win32::Globalization::GetLocaleInfoW;
+    let mut buf = [0u16; 128];
+    let n = unsafe { GetLocaleInfoW(hkl as u32 & 0xffff, kind, Some(&mut buf)) };
+    if n <= 1 { "-".into() } else { String::from_utf16_lossy(&buf[..n as usize - 1]) }
+}
+
+pub fn layout_code(hkl: isize) -> String {
+    use windows::Win32::Globalization::LOCALE_SISO639LANGNAME;
+    locale_text(hkl, LOCALE_SISO639LANGNAME).to_uppercase()
+}
+
+pub fn input_language() -> String { layout_code(input_layout(0)) }
+
+/// Snapshot only when the chooser opens.
+pub fn input_layouts() -> Vec<InputLayout> {
+    use windows::Win32::Globalization::LOCALE_SLANGUAGE;
+    unsafe {
+        let count = GetKeyboardLayoutList(None).max(0) as usize;
+        let mut keys = vec![HKL::default(); count];
+        let n = GetKeyboardLayoutList(Some(&mut keys)).max(0) as usize;
+        keys.truncate(n);
+        let mut out: Vec<_> = keys.into_iter().map(|key| {
+            let hkl = key.0 as isize;
+            InputLayout { hkl, code: layout_code(hkl), name: locale_text(hkl, LOCALE_SLANGUAGE) }
+        }).collect();
+        let names: Vec<_> = out.iter().map(|l| l.name.clone()).collect();
+        for l in &mut out {
+            if names.iter().filter(|n| **n == l.name).count() > 1 {
+                l.name = format!("{} / {:04X}", l.name, (l.hkl as u32 >> 16) & 0xffff);
+            }
+        }
+        out
+    }
+}
+
+/// Ask the focused control of the original app to change input language.
+/// No simulated keys or registry edits.
+pub fn request_input_layout(window: isize, hkl: isize, top_level: bool) -> bool {
+    unsafe {
+        let h = hwnd(window);
+        let tid = GetWindowThreadProcessId(h, None);
+        if tid == 0 || !input_layouts().iter().any(|l| l.hkl == hkl) { return false; }
+        let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        let target = if !top_level && GetGUIThreadInfo(tid, &mut info).is_ok() && !info.hwndFocus.is_invalid() { info.hwndFocus } else { h };
+        PostMessageW(Some(target), WM_INPUTLANGCHANGEREQUEST, WPARAM(if top_level { 1 } else { 0 }), LPARAM(hkl)).is_ok()
     }
 }
 

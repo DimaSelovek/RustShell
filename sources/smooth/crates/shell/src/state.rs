@@ -26,6 +26,7 @@ pub enum What {
     Island(Island),
     Home,
     Calendar,
+    Language,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -157,6 +158,7 @@ impl SearchScope {
 pub enum Act {
     Scope(SearchScope),
     ToggleDesktop,
+    InputLayout(isize),
     Tool(crate::rustshell::Tool),
     None,
     Open(What),
@@ -359,6 +361,8 @@ pub struct State {
     pub now: i64,
     pub user: String,
     pub layout_lang: String,
+    pub layout_hkl: isize,
+    pub input_layouts: Vec<crate::win::InputLayout>,
 
     pub apps: Vec<os::apps::App>,
     pub wins: Vec<os::wins::Win>,
@@ -456,6 +460,8 @@ impl State {
             now,
             user: String::new(),
             layout_lang: crate::win::input_language(),
+            layout_hkl: crate::win::input_layout(0),
+            input_layouts: vec![],
             apps: vec![],
             wins: vec![],
             owner: Default::default(),
