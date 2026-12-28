@@ -29,12 +29,6 @@ $checksums = @(
             Add-ArchiveFile $zip $path "$name-source/$path"
         }
     }
-    New-ReleaseArchive 'win64' {
-        param($zip)
-        foreach ($path in @('RustShell.exe','README.md','SOURCE.md','Preview.cmd','Restore-Windows.cmd','docs/panel.png','docs/appearance.png','docs/expressive-bar.png','docs/player.png','docs/start.png','docs/classic-bar.png','docs/classic-bar-light.png','licenses/GPL-3.0.txt','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','CFG-README.txt','Config-Tools.ps1','Export-CFG.cmd','Import-CFG.cmd','RustShell.cfg')) {
-            Add-ArchiveFile $zip "$name/$path" "$name/$path"
-        }
-    }
 )
 Copy-Item -LiteralPath "$PSScriptRoot/$name/RustShell.exe" -Destination "$output/RustShell.exe" -Force
 $checksums += (Get-FileHash -LiteralPath "$output/RustShell.exe" -Algorithm SHA256).Hash.ToLowerInvariant() + "  RustShell.exe"
