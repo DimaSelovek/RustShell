@@ -1268,7 +1268,7 @@ impl State {
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);
-        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key))
+        self.cfg.bar.islands().filter(move |i| self.cfg.bar.island_visible(*i) && self.cfg.bar.is_on(*i, key))
     }
     /// The app buttons of one screen.
     pub fn tasks_on(&self, monitor: isize) -> Vec<Task> {
@@ -1680,6 +1680,24 @@ pub mod tests {
         assert_eq!(v.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["Desk (2)", "Desk (1)", "Screen 3", "Glasses", "Remote"]);
         assert_eq!(v.iter().map(|d| d.key.as_str()).collect::<Vec<_>>(), ["p1", "p2", "p3", r"\\.\DISPLAY4", r"\\.\DISPLAY5"]);
     }
+    #[test]
+    fn joined_meters_render_exactly_one_cpu_ram_island_on_each_monitor() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        st.displays = vec![Display { monitor: 1, key: "left".into(), name: "Left".into() }, Display { monitor: 2, key: "right".into(), name: "Right".into() }];
+        st.cfg.bar.order = vec![Island::Cpu, Island::Memory, Island::Apps, Island::ShowDesktop, Island::RustShell];
+        st.cfg.bar.set_combined(true);
+        st.cfg.bar.show_rustshell = false;
+        st.cfg.bar.show_desktop = false;
+        for monitor in [1,2] {
+            let all: Vec<_> = st.islands_on(monitor).collect();
+            assert_eq!(all, vec![Island::Cpu, Island::Apps]);
+        }
+        st.cfg.bar.set_combined(false);
+        for monitor in [1,2] {
+            assert_eq!(st.islands_on(monitor).collect::<Vec<_>>(), vec![Island::Cpu, Island::Memory, Island::Apps]);
+        }
+    }
+
     #[test]
     fn what_is_said_of_one_screen_counts_beside_others() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
