@@ -1,6 +1,6 @@
 # Changelog
 
-## RustShell 0.5.0 Preview — candidate (not published)
+## RustShell 0.5.0 Preview
 
 Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
 
