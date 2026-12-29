@@ -948,6 +948,8 @@ impl Overlay {
             self.pictures(motion);
         }
         self.mask(st);
+        // Expand the actual HWND before the first OSD frame is committed. The normal tick may not have run yet.
+        if self.level.is_some() { let _ = self.fit(Instant::now()); }
         failed
     }
 
@@ -1064,7 +1066,7 @@ impl Overlay {
     }
     /// After the screen was off: nothing may be left halfway.
     pub fn settle(&self) {
-        for s in self.bar.iter().map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu, &self.note, &self.tip, &self.cargo].into_iter().flatten()) {
+        for s in self.bar.iter().map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu, &self.note, &self.tip, &self.level, &self.cargo].into_iter().flatten()) {
             let _ = s.glass.settle();
         }
     }
@@ -1303,6 +1305,16 @@ impl Overlay {
     }
     #[cfg(test)]
     pub fn has_level_popup(&self) -> bool { self.level.is_some() }
+
+    #[cfg(test)]
+    pub(crate) fn level_popup_fits_native_window(&self) -> bool {
+        let Some(level) = &self.level else { return false };
+        let needed = (self.seat(level.rect).far() * self.scale).ceil() as i32;
+        let mut r = windows::Win32::Foundation::RECT::default();
+        let ok = unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowRect(smooth_platform::util::hwnd(self.show), &mut r) }.is_ok();
+        let actual = if self.edge.upright() { r.right - r.left } else { r.bottom - r.top };
+        ok && actual >= needed && self.reach >= needed
+    }
 
     /// Whether a list can be dragged by its edge there, and how far down the mark that is.
     pub fn edge(&self, s: Slot, x: f32, y: f32) -> Option<f32> {
@@ -1562,12 +1574,15 @@ impl Overlay {
     fn fit(&mut self, now: Instant) -> Option<Instant> {
         let open = [&self.pop, &self.sheet, &self.menu, &self.note, &self.tip, &self.cargo].into_iter().any(|s| s.is_some())
             || self.bar.iter().any(|b| !matches!(b.1.what, What::Island(_)))
-            || !self.leaving.is_empty()
+            || self.leaving.iter().any(|(s, _)| s.what != What::Level)
             || !self.fading_drags.is_empty()
             || self.shot_flight.is_some()
             || self.held.is_some()
             || self.target.iter().flatten().any(|f| f.at().is_some());
-        let furthest = self.bar.iter().map(|b| self.seat(b.1.rect).far()).fold(self.depth, f32::max);
+        // A level popover is bounded next to the bar, so it only needs its own depth, not a full-screen window.
+        // Include retiring levels until their fade ends: otherwise the upper edge is clipped again on close.
+        let levels = self.level.iter().chain(self.leaving.iter().filter(|(s, _)| s.what == What::Level).map(|(s, _)| s));
+        let furthest = self.bar.iter().map(|b| &b.1).chain(levels).map(|s| self.seat(s.rect).far()).fold(self.depth, f32::max);
         let rest = (!open).then(|| ((furthest + REACH) * self.scale).ceil() as i32);
         let full = if self.edge.upright() { self.m.w } else { self.m.h };
         let left = self.bar.iter().map(|b| b.1.glass.left(now)).max().unwrap_or_default();

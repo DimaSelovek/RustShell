@@ -15,7 +15,7 @@ Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
 - Автообновление сохраняет один канонический RustShell.exe и паузу в игре. / The integrated updater retains the canonical single RustShell.exe and gaming pause.
 - Каждый островок можно выключить; скрытые приложения больше не занимают место, а настройки открываются через `RustShell.exe --settings`. / Every island can be turned off; hidden apps no longer reserve space, and `RustShell.exe --settings` always opens settings.
 - Расширен OSD громкости и яркости: одно число в выделенной области, без перезапуска анимации плашки на каждом шаге. / Volume and brightness OSD uses a dedicated clipped label and no repeated shape animation on each level change.
-
+- Плавающий OSD громкости и яркости учитывается в фактической высоте окна отрисовки, в том числе при появлении и исчезновении. Нативный тест проверяет все четыре стороны экрана. / The real drawing window now covers the entire volume/brightness OSD through its animation; native bounds tested on all four edges.
 
 ## RustShell 0.4.1 Preview
 

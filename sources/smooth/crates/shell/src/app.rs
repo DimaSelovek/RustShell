@@ -4212,6 +4212,39 @@ fn expressive_bar_round_trip() -> Result<()> {
     Ok(())
 }
 
+/// Uses a trial overlay with a synthetic volume event, never real audio or brightness changes.
+#[test]
+#[ignore = "requires an interactive desktop and a disposable SMOOTH_HOME"]
+fn level_overlay_fits_the_native_window_on_every_edge() -> Result<()> {
+    assert!(std::env::var_os("SMOOTH_HOME").is_some());
+    assert!(!file("config.toml").exists());
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let _queue = unsafe { CreateDispatcherQueueController(DispatcherQueueOptions {
+        dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA
+    })? };
+    unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
+    let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 })?;
+    for &edge in smooth_core::config::Edge::ALL {
+        a.set(|c| { c.bar.edge = edge; c.bar.level_popup = true; });
+        let monitor = a.screens[0].m.id;
+        a.st.volume_until = Some(Instant::now());
+        a.covered.clear();
+        a.aside();
+        a.refresh(topic::ALL);
+        a.screens[0].tick(Instant::now());
+        for value in [None, Some(0.65)] {
+            a.st.show_level(monitor, value);
+            a.aside();
+            a.refresh(topic::ALL);
+            assert!(a.screens[0].level_popup_fits_native_window(), "first frame {edge:?}");
+            a.screens[0].tick(Instant::now());
+            assert!(a.screens[0].level_popup_fits_native_window(), "settled {edge:?}");
+        }
+        a.st.volume_until = Some(Instant::now());
+    }
+    Ok(())
+}
+
 /// Opt-in because it hides real windows briefly. Use a disposable SMOOTH_HOME.
 #[test]
 #[ignore = "interactive desktop required, toggles visible windows twice"]
