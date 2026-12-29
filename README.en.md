@@ -1,6 +1,8 @@
-# RustShell Material Expressive · 0.4.1 Preview · Windows 11 x64
+# RustShell Material Expressive — 0.5.0 Preview candidate — Windows 11 x64
 
 <p align="center"><a href="README.md">Русский</a> | <a href="README.en.md"><strong>English</strong></a></p>
+
+**Latest published version: 0.4.1.** This 0.5.0 branch is a candidate; see [CHANGELOG.md](CHANGELOG.md).
 
 **[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.4.1/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.4.1) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Changelog](CHANGELOG.md) · [Build instructions](#credits-and-building)
 

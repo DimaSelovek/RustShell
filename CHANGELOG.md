@@ -1,5 +1,20 @@
 # Changelog
 
+## RustShell 0.5.0 Preview — candidate (not published)
+
+Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
+
+### Новое / What's new
+
+- Обновлена база Smooth до 0.7.0; сохранены Material, Liquid, Mica, прогрессивное размытие и встроенные инструменты RustShell. / Updated the Smooth base to 0.7.0 while retaining Material, Liquid, Mica, progressive blur and integrated RustShell tools.
+- Панель сверху, снизу, слева и справа; отдельные свободные позиции островков и классики для каждого экрана. / Bar on all four edges, independently saved free island and classic placements per monitor.
+- Виртуальные столы, заряд батареи и Bluetooth, GPU, объединённый CPU/RAM, Win+X, расширенные Пуск и поиск. / Virtual desktops, battery and Bluetooth status, GPU, combined CPU/RAM, Win+X, improved Start and search.
+- Тексты песен — только по включению функции; поставщик получает данные о текущем исполнителе и названии. / Lyrics are opt-in; the provider receives current artist/title metadata.
+- Настройки конфиденциальности для уведомлений, защищённая история буфера (DPAPI), фильтрация ключей и переносимые настройки без личных данных. / Notification privacy controls, DPAPI-protected clipboard history, secret filtering, and sanitized portable settings.
+- Автоматическое приглушение уведомлений не обнаруживает каждый вид захвата, включая некоторые GPU-only записи; включайте «Не беспокоить» вручную. / Automatic capture privacy cannot detect every capture type, including some GPU-only recording; use Do Not Disturb manually.
+- Автообновление сохраняет один канонический RustShell.exe и паузу в игре. / The integrated updater retains the canonical single RustShell.exe and gaming pause.
+
+
 ## RustShell 0.4.1 Preview
 
 Windows 11 x64 · RustShell.exe · Material Expressive / Liquid

@@ -2,7 +2,14 @@
 fn main() {
     println!("cargo:rerun-if-changed=res");
     let mut r = winresource::WindowsResource::new();
-    r.set_icon("res/smooth.ico").set_manifest_file("res/smooth.manifest").set("ProductName", "RustShell").set("FileDescription", "RustShell Preview").set("LegalCopyright", "Smooth contributors, GPL-3.0");
+    r.set_icon("res/smooth.ico")
+        .set_manifest_file("res/smooth.manifest")
+        .set("ProductName", "RustShell")
+        .set("FileDescription", "RustShell")
+        .set("CompanyName", "Smooth contributors")
+        .set("OriginalFilename", "RustShell.exe")
+        .set("InternalName", "RustShell")
+        .set("LegalCopyright", "Smooth contributors, GPL-3.0");
     if let Err(e) = r.compile() {
         // The program works without it, for those who build without the resource compiler.
         println!("cargo:warning=no icon: {e}");

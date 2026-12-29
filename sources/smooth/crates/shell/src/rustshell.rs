@@ -32,7 +32,7 @@ impl Tool {
 }
 
 pub fn meter(i: Island) -> bool {
-    matches!(i, Island::Cpu | Island::Memory | Island::Disk | Island::Network)
+    matches!(i, Island::Cpu | Island::Memory | Island::Gpu | Island::Disk | Island::Network)
 }
 
 #[derive(Default)]

@@ -12,6 +12,7 @@ if (Test-Path .cargo\bin\cargo.exe) {
 }
 $env:CARGO_PROFILE_RELEASE_LTO = 'off'
 $env:CARGO_PROFILE_RELEASE_OPT_LEVEL = '1'
+$env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
 # Keep the checkout and Cargo cache paths out of Rust panic messages in distributed builds.
 $flagsForRust = @()
 if ($env:CARGO_ENCODED_RUSTFLAGS) {
@@ -19,6 +20,7 @@ if ($env:CARGO_ENCODED_RUSTFLAGS) {
 } elseif ($env:RUSTFLAGS) {
     $flagsForRust += $env:RUSTFLAGS -split '\s+'
 }
+$flagsForRust += '-Ctarget-feature=+crt-static'
 if ($env:USERPROFILE) { $flagsForRust += "--remap-path-prefix=$env:USERPROFILE=/build/home" }
 if ($env:CARGO_HOME) { $flagsForRust += "--remap-path-prefix=$env:CARGO_HOME=/build/cargo" }
 $flagsForRust += "--remap-path-prefix=$PSScriptRoot=/build/RustShell"
@@ -32,9 +34,10 @@ if ($Test) {
     Invoke-Checked cargo (@('test')+$flags+$sm+@('--workspace','--no-fail-fast'))
     Invoke-Checked cargo (@('test')+$flags+$wr+@('--','--test-threads=1'))
 }
-$dest = "$PSScriptRoot\RustShell-0.4.1-Expressive"
+$dest = "$PSScriptRoot\RustShell-0.5.0-Expressive"
 New-Item -ItemType Directory -Force "$dest\licenses" | Out-Null
-Copy-Item sources\smooth\target\release\RustShell.exe "$dest\RustShell.exe"
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $PSScriptRoot "sources\smooth\target" }
+Copy-Item (Join-Path $targetDir "release\RustShell.exe") "$dest\RustShell.exe"
 Copy-Item sources\WinRust\LICENSE-MIT,sources\WinRust\LICENSE-APACHE "$dest\licenses"
 Copy-Item sources\smooth\LICENSE "$dest\licenses\GPL-3.0.txt"
 Copy-Item README.md,README.en.md,CHANGELOG.md,SOURCE.md $dest

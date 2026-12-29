@@ -41,7 +41,7 @@ pub enum Note {
 pub struct Release {
     pub version: Version,
     pub notes: Vec<Note>,
-    /// Where the program can be fetched, and the same for somebody who has signed in.
+    /// Where the program can be fetched.
     pub url: String,
     pub api: String,
     pub size: u64,
@@ -221,6 +221,9 @@ mod tests {
         assert_eq!(r.sum, "b7fda45f3c3d5d6f8455b8b04272dc78c45d1127952286eacd0b0d8cce896694");
     }
 
+    /// The program for the other kind of processor.
+    const OTHER: &str = if cfg!(target_arch = "aarch64") { "smooth.exe" } else { "smooth-arm64.exe" };
+
     #[test]
     fn versions() {
         let v = |s| Version::parse(s);
@@ -237,6 +240,15 @@ mod tests {
         assert_eq!((r.version, r.size), (Version(0, 3, 0), 3_000_000));
         assert!(r.sum.starts_with("ba7816bf"));
         assert_eq!(r.notes, [Note::Head("New".into()), Note::Item("Updates from the program itself, with notes".into()), Note::Item("Second".into()), Note::Text("Thanks!".into())]);
+    }
+    #[test]
+    fn each_processor_gets_its_own_file() {
+        let r = answer(|v| {
+            let mut other = v["assets"][0].clone();
+            (other["name"], other["size"]) = (OTHER.into(), 1.into());
+            v["assets"].as_array_mut().unwrap().insert(0, other);
+        });
+        assert_eq!(r.unwrap().size, 3_000_000);
     }
     /// Whatever cannot be checked, or comes from somewhere else, is not offered.
     #[test]

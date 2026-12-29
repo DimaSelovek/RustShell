@@ -60,7 +60,7 @@ pub fn cover(ui: &mut Ui, r: Rect) {
 pub fn play(ui: &mut Ui, r: Rect, playing: bool, compact: bool) {
     let label = if playing { tr("Pause") } else { tr("Play") };
     let key = "media:play";
-    ui.out.sprites.push(Sprite { key: key.into(), r, draw: Drawn::Transport { playing, compact }, magnify: false });
+    ui.out.sprites.push(Sprite { key: key.into(), r, draw: Drawn::Transport { playing, compact }, badge: None, magnify: false });
     let b = ui.spot(r, label, r.h * 0.5, Act::Media(Cmd::Toggle));
     b.tip = Some(label.into());
     b.pic = Some(key.into());
@@ -76,9 +76,16 @@ pub fn player(ui: &mut Ui, r: Rect) {
     cover(ui, a.cut_left(106.0));
     a.cut_left(14.0);
     let mut title = a.cut_top(37.0);
+    if super::home::has_lyrics(st) {
+        let on = super::home::tab(st) == Some(Tab::Lyrics);
+        let b = title.cut_right(32.0).center(28.0, 28.0);
+        if on { ui.p.fill(b, 14.0, c.accent.alpha(0.25)); }
+        let back = super::home::tabs(st).first().copied().unwrap_or_default();
+        ui.icon_button(b, g::TEXT, tr("Lyrics"), Act::Tab(if on { back } else { Tab::Lyrics })).role = Role::Toggle(on);
+    }
     if t.sources > 1 {
         let b = title.cut_right(32.0);
-        ui.icon_button(b, g::CAST, tr("Another player"), Act::Media(Cmd::Other));
+        ui.icon_button(b, g::CAST, tr("Another player"), Act::Media(Cmd::Source(t.source.map_or(0, |i| (i + 1) % t.sources))));
     }
     ui.text(&t.title, title.cut_top(20.0), 15.0, 600, c.text);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, title, 13.0, 400, c.dim);

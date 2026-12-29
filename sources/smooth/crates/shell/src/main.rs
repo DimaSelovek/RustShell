@@ -2,6 +2,7 @@
 mod rustshell;
 mod acts;
 mod app;
+mod ask;
 mod clips;
 mod drop;
 mod guard;
@@ -14,6 +15,7 @@ mod overlay;
 mod pick;
 mod render;
 mod search;
+mod start;
 mod state;
 mod surface;
 mod take;
@@ -41,6 +43,7 @@ const HELP: &str = "RustShell [option]
 
 /// How long to wait for Explorer where there is nothing else to do.
 const PATIENCE: Duration = Duration::from_secs(2);
+static TRIAL_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 fn encode_tones(p: smooth_core::color::Palette) -> String {
     let c = |v: smooth_core::color::Color| p.solid.mix(v, v.a).hex();
@@ -111,7 +114,7 @@ fn main() {
     }
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
-    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | "--default-explorer" | "--restore-explorer" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
+    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | "--default-explorer" | "--restore-explorer" | "--install" | "--uninstall" | "--claude-statusline" | "--render" | "--version" | "--help" | "-h" | "/?") {
         std::process::exit(2);
     }
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
@@ -125,7 +128,7 @@ fn main() {
         }
     };
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    smooth_core::i18n::set_language(util::system_language());
+    smooth_core::i18n::set_language(util::system_look().language);
     match first {
         "" | "--try" => run(first == "--try"),
         "--render" => {
@@ -136,7 +139,6 @@ fn main() {
         }
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
-        taskbar::PLACE => taskbar::place(&args[1..]),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
         "--default-explorer" => end(install::set_default_explorer(true)),
         "--restore-explorer" => end(install::set_default_explorer(false)),
@@ -148,7 +150,7 @@ fn main() {
                 }
             }
             if first == "--restore" {
-                taskbar::restore();
+                guard::give_back();
                 end(install::set_default_explorer(false));
                 end(install::set_autostart(false));
                 if taskbar::hidden() || win::there() { std::process::exit(1); }
@@ -169,24 +171,26 @@ fn main() {
 fn run(trial: bool) {
     let since = Instant::now();
     while !guard::alone() {
-        // The other copy may be about to end. Then this one takes its place.
-        match win::call(win::Call::Show) {
-            Some(pid) if !guard::ended(pid, Duration::from_millis(1500)) => return,
-            _ if since.elapsed() > Duration::from_secs(5) => return,
-            _ => std::thread::sleep(Duration::from_millis(50)),
+        // One that is about to end no longer answers. Then this one takes its place.
+        if win::call(win::Call::Show).is_some() || since.elapsed() > Duration::from_secs(5) {
+            return;
         }
+        std::thread::sleep(Duration::from_millis(50));
     }
     let var = |k: &str| std::env::var(k).ok();
     let screens = var("SMOOTH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
-    if taskbar::hidden() { taskbar::give_back(PATIENCE); }
+    if !trial && screens == 0 && taskbar::hidden() { taskbar::give_back(PATIENCE); }
     // Never hide Explorer until a second process has a handle to this one.
     let trial = trial || screens != 0 || taskbar::hidden() || !guard::start();
+    TRIAL_RUN.store(trial, std::sync::atomic::Ordering::Relaxed);
     let how = app::Run { trial, hands_off: var("SMOOTH_TEST").is_some(), screens };
+    if !trial && !how.hands_off { install::mend_autostart(); }
     let before = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| {
         let text = format!("{} {}\n{p}\n{}\n", smooth_core::APP, env!("CARGO_PKG_VERSION"), std::backtrace::Backtrace::force_capture());
         let _ = std::fs::write(util::data_dir().join("crash.txt"), text);
         before(p);
+        panicked()
     }));
     match std::panic::catch_unwind(|| app::start(how)) {
         Ok(Ok(())) => {}
@@ -200,4 +204,15 @@ fn run(trial: bool) {
             std::process::exit(guard::PANIC as i32);
         }
     }
+}
+
+/// Ends what cannot go on, without going back up the stack: the code for that would be a third of the program.
+fn panicked() -> ! {
+    // Our own threads have names, and each does one thing. That one stops then, the rest goes on.
+    if std::thread::current().name().is_some_and(|n| n != "main") {
+        util::end_thread();
+    }
+    smooth_core::store::finish_writing();
+    if !TRIAL_RUN.load(std::sync::atomic::Ordering::Relaxed) { taskbar::give_back(PATIENCE); }
+    util::end_process(guard::PANIC)
 }
