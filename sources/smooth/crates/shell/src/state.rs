@@ -1688,7 +1688,7 @@ pub mod tests {
     fn joined_meters_render_exactly_one_cpu_ram_island_on_each_monitor() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
         st.displays = vec![Display { monitor: 1, key: "left".into(), name: "Left".into() }, Display { monitor: 2, key: "right".into(), name: "Right".into() }];
-        st.cfg.bar.order = vec![Island::Cpu, Island::Memory, Island::Apps, Island::ShowDesktop, Island::RustShell];
+        st.cfg.bar.order = vec![Island::Cpu, Island::Memory, Island::Gpu, Island::Apps, Island::ShowDesktop, Island::RustShell];
         st.cfg.bar.set_combined(true);
         st.cfg.bar.show_rustshell = false;
         st.cfg.bar.show_desktop = false;
@@ -1698,7 +1698,7 @@ pub mod tests {
         }
         st.cfg.bar.set_combined(false);
         for monitor in [1,2] {
-            assert_eq!(st.islands_on(monitor).collect::<Vec<_>>(), vec![Island::Cpu, Island::Memory, Island::Apps]);
+            assert_eq!(st.islands_on(monitor).collect::<Vec<_>>(), vec![Island::Cpu, Island::Memory, Island::Gpu, Island::Apps]);
         }
     }
 

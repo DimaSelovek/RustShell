@@ -103,7 +103,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Desktops) => APPS,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
         What::Island(I::Memory) => MEMORY,
-        What::Island(I::Cpu) => CPU,
+        What::Island(I::Cpu) => CPU | MEMORY | GPU,
         What::Island(I::Gpu) => GPU,
         What::Island(I::Disk) => DISKS,
         What::Island(I::Network) => TRAFFIC,

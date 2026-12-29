@@ -961,7 +961,7 @@ impl App {
                     Some(What::Widget(i)) => Some(*i),
                     _ => None,
                 };
-                let (disk, gpu) = (self.shows(|i| i == Island::Disk), self.shows(|i| i == Island::Gpu));
+                let (disk, gpu) = (self.shows(|i| i == Island::Disk), self.shows(|i| i == Island::Gpu || i == Island::Cpu && self.st.cfg.bar.gpu_joined()));
                 let (disks, card) = (widget == Some(Island::Disk), widget == Some(Island::Gpu));
                 let ask = stats::Ask {
                     disks: disks || disk,
@@ -2744,6 +2744,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(Island::Memory) if self.st.cfg.bar.meters_joined() => Island::Cpu,
+            What::Widget(Island::Gpu) if self.st.cfg.bar.gpu_joined() => Island::Cpu,
             What::Widget(i) => *i,
             What::Weather | What::Calendar | What::Language | What::Quick(_) => Island::Status,
             What::Start => Island::Apps,
@@ -3766,7 +3767,7 @@ impl App {
             self.later(Tick::Stats, 0);
         }
         let shows = |c: &Config, i| c.bar.zone(i).map(|_| (c.bar.disk, c.bar.gpu, c.bar.card.clone()));
-        if [Island::Disk, Island::Gpu].into_iter().any(|i| shows(&now, i).is_some() && shows(&now, i) != shows(&was, i)) {
+        if now.bar.gpu_joined() != was.bar.gpu_joined() || now.bar.gpu_joined() && (now.bar.gpu != was.bar.gpu || now.bar.card != was.bar.card) || [Island::Disk, Island::Gpu].into_iter().any(|i| shows(&now, i).is_some() && shows(&now, i) != shows(&was, i)) {
             self.looks = 0;
             self.later(Tick::Stats, 0);
         }

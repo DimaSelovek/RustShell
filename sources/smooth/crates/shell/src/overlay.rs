@@ -62,7 +62,7 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if floats(st,w) { None } else if *w == What::Widget(Island::Memory) && st.cfg.bar.meters_joined() { Some(Island::Cpu) } else { panel_owner(w) }
+    if floats(st,w) { None } else if *w == What::Widget(Island::Memory) && st.cfg.bar.meters_joined() || *w == What::Widget(Island::Gpu) && st.cfg.bar.gpu_joined() { Some(Island::Cpu) } else { panel_owner(w) }
 }
 /// Whether a panel that could grow out of an island opens beside the bar instead. Start can do so on its own.
 pub fn floats(st: &State, w: &What) -> bool {
@@ -718,7 +718,7 @@ impl Overlay {
         // Beside an upright bar a panel comes out of its island and goes back into it.
         let (side, scale) = (self.side, self.scale);
         let source = |w: &What, bar: &[(Island, Surface)]| {
-            let i = panel_owner(w).filter(|i| (edge.upright() || *w == What::Start) && side.shows(*i))?;
+            let i = panel_owner(w).map(|i| if i == Island::Memory && st.cfg.bar.meters_joined() || i == Island::Gpu && st.cfg.bar.gpu_joined() { Island::Cpu } else { i }).filter(|i| (edge.upright() || *w == What::Start) && side.shows(*i))?;
             let bar = &bar.iter().find(|b| b.0 == i)?.1;
             let r = if *w == What::Start { bar.page.out.spots.iter().find(|b| if st.search_only {matches!(b.act,Act::OpenSearch)} else {matches!(b.act,Act::Toggle(What::Start))}).map_or(bar.rect,|b|b.r.offset(bar.rect.x,bar.rect.y)) } else {bar.rect};
             Some(Shape { rect: px(r, scale), radius: views::radius(st, &What::Island(i), (r.w, r.h)) * scale })
@@ -1844,6 +1844,7 @@ mod tests {
         let mut st = State::new(Default::default(), look);
         let cpu = What::Widget(Island::Cpu);
         let mem = What::Widget(Island::Memory);
+        let gpu = What::Widget(Island::Gpu);
         for combined in [false, true] {
             st.cfg.bar.set_combined(combined);
             for free in [false, true] {
@@ -1853,6 +1854,7 @@ mod tests {
                     st.cfg.bar.floating_panels = floating;
                     assert_eq!(grows_from(&st, &cpu), (!classic && !floating).then_some(Island::Cpu));
                     assert_eq!(grows_from(&st, &mem), (!classic && !floating).then_some(if combined { Island::Cpu } else { Island::Memory }));
+                    assert_eq!(grows_from(&st, &gpu), (!classic && !floating).then_some(if combined { Island::Cpu } else { Island::Gpu }));
                     assert_ne!(cpu, mem);
                 }
             }

@@ -686,17 +686,24 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     match i {
         Island::Cpu if st.cfg.bar.meters_joined() => {
             let memory = part(st.stats.mem_used, st.stats.mem_total);
-            for (kind, glyph, level) in [(Island::Cpu, g::CPU, st.stats.cpu), (Island::Memory, g::MEMORY, memory)] {
+            let (gpu_label, gpu_example) = match gpu(st) {
+                (Some(g), GpuShows::Load) => (percent(g.load), percent(1.0)),
+                (Some(g), GpuShows::Memory) if g.total > 0 => (percent(part(g.used, g.total)), percent(1.0)),
+                (Some(g), GpuShows::Temperature) => (g.celsius.map(|t| temperature(st, t)).unwrap_or_else(|| "-".into()), temperature(st, 100.0)),
+                _ => ("-".into(), percent(1.0)),
+            };
+            let mut members = vec![(Island::Cpu, g::CPU, percent(st.stats.cpu), percent(1.0)), (Island::Memory, g::MEMORY, if st.stats.mem_total == 0 { "-".into() } else { percent(memory) }, percent(1.0))];
+            if st.cfg.bar.gpu_joined() { members.push((Island::Gpu, CARD, gpu_label, gpu_example)); }
+            for (kind, glyph, label, example) in members {
                 let x = f.x;
                 f.gap(if f.down { 5.0 } else { 11.0 });
-                f.icon(glyph, 15.0, if kind == Island::Cpu { c.accent } else { c.text });
+                if kind == Island::Gpu { f.add(17.0, |ui, r| sign(ui, CARD, r, 15.0, c.text)); } else { f.icon(glyph, 15.0, if kind == Island::Cpu { c.accent } else { c.text }); }
                 f.step(5.0);
-                let label = if kind == Island::Memory && st.stats.mem_total == 0 { "—".into() } else { percent(level) };
-                f.sized(&label, &percent(1.0), 12.5, 600, c.text);
+                f.sized(&label, &example, 12.5, 600, c.text);
                 f.gap(if f.down { 5.0 } else { 8.0 });
                 let r = f.since(x, 0.0);
                 if let Some(ui) = &mut f.ui {
-                    if kind == Island::Memory {
+                    if kind != Island::Cpu {
                         let line = if f.down { rect((f.h - 18.0) / 2.0, x, 18.0, 1.0) } else { rect(x, (f.h - 18.0) / 2.0, 1.0, 18.0) };
                         ui.p.fill(line, 0.5, c.line);
                     }
@@ -2054,19 +2061,28 @@ mod tests {
     }
 
     #[test]
-    fn joined_cpu_memory_keeps_two_independent_targets_on_each_edge() {
+    fn joined_cpu_memory_gpu_keep_independent_targets_on_each_edge() {
         use super::*;
         let gfx = smooth_compose::Gfx::fonts().unwrap();
         let easel = crate::ui::tests::Easel::new();
         let mut st = State::new(Default::default(), plain());
         st.cfg.bar.set_combined(true);
         st.eco.asleep = false;
+        st.stats.gpus = vec![Gpu { load: 0.64, used: 4 << 30, total: 8 << 30, celsius: Some(63.0), ..Default::default() }];
         let ctx = Ctx { apps: 4, monitor: 0, w: 1920.0, h: 1080.0 };
         for edge in Edge::ALL {
             st.cfg.bar.edge = *edge;
+            for mode in GpuShows::ALL {
+                st.cfg.bar.gpu = *mode;
+                let out = easel.draw(&st, ctx, size(&st, &gfx, ctx, Island::Cpu), |ui| draw(ui, Island::Cpu));
+                let spots: Vec<_> = [Island::Cpu, Island::Memory, Island::Gpu].iter().map(|i| out.spots.iter().find(|s| matches!(&s.act, Act::Toggle(What::Widget(j)) if j == i)).unwrap()).collect();
+                assert!(!spots[2].detail.is_empty());
+                assert!(spots.windows(2).all(|p| if edge.upright() { p[0].r.bottom() <= p[1].r.y + 0.01 } else { p[0].r.right() <= p[1].r.x + 0.01 }));
+            }
+            st.cfg.bar.gpu_in_group = false;
             let out = easel.draw(&st, ctx, size(&st, &gfx, ctx, Island::Cpu), |ui| draw(ui, Island::Cpu));
-            assert!(out.spots.iter().any(|s| matches!(&s.act, Act::Toggle(What::Widget(Island::Cpu)))));
-            assert!(out.spots.iter().any(|s| matches!(&s.act, Act::Toggle(What::Widget(Island::Memory)))));
+            assert!(!out.spots.iter().any(|s| matches!(&s.act, Act::Toggle(What::Widget(Island::Gpu)))));
+            st.cfg.bar.gpu_in_group = true;
         }
     }
 

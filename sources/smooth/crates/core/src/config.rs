@@ -530,6 +530,8 @@ pub struct Bar {
     pub islands_placement: Option<BarPlacement>,
     pub classic_placement: Option<BarPlacement>,
     pub combine_meters: bool,
+    /// Include the graphics card in the joined CPU and memory island.
+    pub gpu_in_group: bool,
     /// Explicit ordering after a drag, independent of which apps are pinned.
     pub app_order: Vec<String>,
     pub show_desktop: bool,
@@ -770,13 +772,14 @@ impl Bar {
             // Hide the quick-control island without discarding the user's position.
             if to.is_none() { return; }
         }
-        if i.fixed() && i != Island::RustShell || i == Island::Tray {
+        if i.fixed() && i != Island::RustShell || i == Island::Tray || i == Island::Cpu && self.meters_joined() {
             self.hidden_islands.retain(|x| *x != i);
             if to.is_none() {
                 self.hidden_islands.push(i);
                 return;
             }
         }
+        if i == Island::Cpu && to.is_some() { self.hidden_islands.retain(|x| *x != i); }
         if self.zone(i) == to {
             return;
         }
@@ -886,7 +889,8 @@ impl Bar {
             }
         }
         let mut hidden = std::collections::HashSet::new();
-        self.hidden_islands.retain(|i| (i.fixed() && *i != Island::RustShell || *i == Island::Tray) && hidden.insert(*i));
+        let combined = self.meters_joined();
+        self.hidden_islands.retain(|i| (i.fixed() && *i != Island::RustShell || *i == Island::Tray || *i == Island::Cpu && combined) && hidden.insert(*i));
         for s in self.screens.values_mut() {
             let mut hidden = std::collections::HashSet::new();
             s.without.retain(|i| hidden.insert(*i));
@@ -965,8 +969,12 @@ impl Bar {
         self.combine_meters && self.zone(Island::Cpu).is_some() && self.zone(Island::Memory).is_some()
     }
 
+    pub fn gpu_joined(&self) -> bool { self.meters_joined() && self.gpu_in_group }
+
     pub fn set_combined(&mut self, on: bool) {
+        let hidden = self.hidden_islands.contains(&Island::Cpu);
         self.combine_meters = on;
+        if !on && hidden { self.hidden_islands.retain(|i| *i != Island::Cpu); self.put(Island::Cpu, None); }
         if on {
             for i in [Island::Cpu, Island::Memory] {
                 if self.zone(i).is_none() {
@@ -983,6 +991,7 @@ impl Bar {
             Island::RustShell => self.show_rustshell,
             Island::ShowDesktop => self.show_desktop,
             Island::Memory => !self.meters_joined(),
+            Island::Gpu => !self.gpu_joined(),
             _ => true,
         }
     }
@@ -1317,6 +1326,7 @@ impl Default for Bar {
         Self {
             classic: false,
             combine_meters: false,
+            gpu_in_group: true,
             free_position: false,
             anchor_start: false,
             edge_gap: EdgeGap::Normal,
@@ -1898,6 +1908,23 @@ mod tests {
         read.bar.order.retain(|i| !matches!(i, Island::Cpu | Island::Memory));
         read.bar.set_combined(true);
         assert!(read.bar.meters_joined());
+    }
+    #[test]
+    fn joined_gpu_is_optional_and_group_off_keeps_every_member_hidden() {
+        let mut c = Config::default();
+        c.bar.put(Island::Gpu, Some(Zone::Right));
+        c.bar.set_combined(true);
+        assert!(c.bar.gpu_joined());
+        assert!(!c.bar.island_visible(Island::Gpu));
+        c.bar.put(Island::Cpu, None);
+        let mut c = Config::parse(&toml::to_string(&c).unwrap());
+        assert!(c.bar.gpu_joined());
+        assert!([Island::Cpu, Island::Memory, Island::Gpu].iter().all(|i| !c.bar.island_visible(*i)));
+        c.bar.put(Island::Cpu, Some(Zone::Left));
+        assert!(c.bar.island_visible(Island::Cpu));
+        c.bar.gpu_in_group = false;
+        assert!(c.bar.island_visible(Island::Gpu));
+        assert_eq!(c.bar.zone(Island::Gpu), Some(Zone::Right));
     }
     #[test]
     fn classic_taskbar_is_opt_in_and_preserves_island_preferences() {

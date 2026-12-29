@@ -493,6 +493,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.right",
             "bar.meters",
             "bar.combine_meters",
+            "bar.gpu_in_group",
             "bar.hidden_islands",
             "bar.show_desktop",
             "bar.disk",
@@ -904,13 +905,14 @@ fn islands(l: &mut List) {
             }));
             let here = st.only().is_some_and(|d| d.monitor == l.ui.ctx.monitor);
             let sub = if here { l.room(i) } else { "" };
-            let name = if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory") } else { island_name(i) };
-            l.switch(name, sub, on, act);
+            let name = if i == Island::Cpu && cfg.bar.gpu_joined() { format!("{} · GPU", tr("Processor and memory")) } else if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory").into() } else { island_name(i).into() };
+            l.switch(&name, sub, on, act);
         }
         return;
     }
     l.section(tr("On the bar"));
-    l.toggle(tr("Combine CPU and memory"), tr("Each half opens its own details"), cfg.bar.meters_joined(), |c| c.bar.set_combined(!c.bar.meters_joined()));
+    l.toggle(tr("Combine CPU and memory"), if cfg.bar.gpu_joined() { "" } else { tr("Each half opens its own details") }, cfg.bar.meters_joined(), |c| c.bar.set_combined(!c.bar.meters_joined()));
+    if cfg.bar.meters_joined() { l.toggle(tr("Graphics card"), tr("Processor and memory"), cfg.bar.gpu_in_group, |c| c.bar.gpu_in_group ^= true); }
     l.button(tr("RustShell controls"), "", tr("Open settings"), Act::Open(What::Settings(Page::General)));
     if !cfg.bar.locked {
         l.note(tr("Drag islands along the bar to arrange them."));
@@ -934,8 +936,11 @@ fn islands(l: &mut List) {
                 })
             })
             .collect();
-        let sub = l.room(i);
-        l.pick(if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory") } else { island_name(i) }, sub, &places);
+        if i != Island::Gpu || !cfg.bar.gpu_joined() {
+            let sub = l.room(i);
+            let name = if i == Island::Cpu && cfg.bar.gpu_joined() { format!("{} · GPU", tr("Processor and memory")) } else if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory").into() } else { island_name(i).into() };
+            l.pick(&name, sub, &places);
+        }
         if i == Island::Disk && now.is_some() {
             l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             // Known since the island measures them.
@@ -963,7 +968,7 @@ fn islands(l: &mut List) {
             let bytes = format!("{}{}", tr("MB"), tr("/s"));
             l.pick(tr("Speeds"), "", picks!(cfg.bar.bits, bar.bits; bytes.as_str() => false, tr("Mbps") => true));
         }
-        if i == Island::Gpu && now.is_some() {
+        if i == Island::Gpu && (now.is_some() || cfg.bar.gpu_joined()) {
             let (cards, card) = (st.cards(), cfg.bar.card.as_str());
             if cards.len() > 1 || !card.is_empty() {
                 let name = match card {
