@@ -34,6 +34,7 @@ const HELP: &str = "RustShell [option]
   (nothing)     apply the saved Start, taskbar and Alt+Tab choices
   --files [path] open the file manager
   --tasks       open the task manager
+  --settings    open RustShell settings, even if all islands are hidden
   --restore     close RustShell and restore Windows taskbar and folder handler
   --default-explorer register RustShell for opening ordinary folders
   --restore-explorer restore previous folder handler, without closing RustShell
@@ -114,7 +115,7 @@ fn main() {
     }
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
-    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | "--default-explorer" | "--restore-explorer" | "--install" | "--uninstall" | "--claude-statusline" | "--render" | "--version" | "--help" | "-h" | "/?") {
+    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | "--default-explorer" | "--restore-explorer" | "--settings" | "--install" | "--uninstall" | "--claude-statusline" | "--render" | "--version" | "--help" | "-h" | "/?") {
         std::process::exit(2);
     }
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
@@ -130,7 +131,7 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     smooth_core::i18n::set_language(util::system_look().language);
     match first {
-        "" | "--try" => run(first == "--try"),
+        "" | "--try" | "--settings" => run(first == "--try", first == "--settings"),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -168,11 +169,11 @@ fn main() {
     }
 }
 
-fn run(trial: bool) {
+fn run(trial: bool, open_settings: bool) {
     let since = Instant::now();
     while !guard::alone() {
         // One that is about to end no longer answers. Then this one takes its place.
-        if win::call(win::Call::Show).is_some() || since.elapsed() > Duration::from_secs(5) {
+        if win::call(if open_settings { win::Call::Settings } else { win::Call::Show }).is_some() || since.elapsed() > Duration::from_secs(5) {
             return;
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -192,7 +193,7 @@ fn run(trial: bool) {
         before(p);
         panicked()
     }));
-    match std::panic::catch_unwind(|| app::start(how)) {
+    match std::panic::catch_unwind(|| app::start(how, open_settings)) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => {
             if !trial { taskbar::give_back(PATIENCE); }

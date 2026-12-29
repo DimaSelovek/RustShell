@@ -198,6 +198,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "start-tools" => What::Menu(Menu::StartTools),
         "level-popup" => What::Level,
+        "level-max" => { st.sound.volume = 1.0; st.sound.muted = false; What::Level },
+        "level-muted" => { st.sound.muted = true; What::Level },
         "brightness-popup" => { st.brightness_level = Some(0.65); What::Level }
         "language" => What::Language,
         "bar-squares" => {

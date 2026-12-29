@@ -13,6 +13,8 @@ Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
 - Настройки конфиденциальности для уведомлений, защищённая история буфера (DPAPI), фильтрация ключей и переносимые настройки без личных данных. / Notification privacy controls, DPAPI-protected clipboard history, secret filtering, and sanitized portable settings.
 - Автоматическое приглушение уведомлений не обнаруживает каждый вид захвата, включая некоторые GPU-only записи; включайте «Не беспокоить» вручную. / Automatic capture privacy cannot detect every capture type, including some GPU-only recording; use Do Not Disturb manually.
 - Автообновление сохраняет один канонический RustShell.exe и паузу в игре. / The integrated updater retains the canonical single RustShell.exe and gaming pause.
+- Каждый островок можно выключить; скрытые приложения больше не занимают место, а настройки открываются через `RustShell.exe --settings`. / Every island can be turned off; hidden apps no longer reserve space, and `RustShell.exe --settings` always opens settings.
+- Расширен OSD громкости и яркости: одно число в выделенной области, без перезапуска анимации плашки на каждом шаге. / Volume and brightness OSD uses a dedicated clipped label and no repeated shape animation on each level change.
 
 
 ## RustShell 0.4.1 Preview

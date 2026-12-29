@@ -1356,7 +1356,8 @@ impl App {
                 self.save_now();
             }
             Ev::Call(Call::Quit) => self.quit(),
-            Ev::Call(Call::Show) => self.open(if self.st.cfg.bar.show_rustshell { What::Widget(Island::RustShell) } else { What::Settings(Page::General) }, None, None),
+            Ev::Call(Call::Show) => self.open(if self.st.cfg.bar.show_rustshell && self.screens.iter().any(|s| self.st.islands_on(s.m.id).any(|i| i == Island::RustShell)) { What::Widget(Island::RustShell) } else { What::Settings(Page::General) }, None, None),
+            Ev::Call(Call::Settings) => self.open(What::Settings(Page::General), None, None),
             Ev::Drop(h, load, at, files, pictures, text) => self.dropped(h, load, at, files, pictures, text),
             Ev::Drag(h, load, at) => self.dragged(h, load, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -2623,7 +2624,7 @@ impl App {
                 revealed: self.revealed == Some(id),
                 used: called || panel == Some(false) && !shot || panel.is_none() && menu,
                 middle: self.st.level_visible(id) || panel == Some(true) || cargo || s.card(&self.st).is_some() || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
-                news: pointed || shot || self.news(id, full),
+                news: self.st.pill_enabled(id) && (pointed || shot || self.news(id, full)),
             });
             if s.side != side {
                 let from = self.along(&self.screens[n]);
@@ -3913,14 +3914,16 @@ fn taken(covered: &[isize], screen: isize) -> bool {
 }
 
 /// Start the interface and stay in it until the end.
-pub fn start(run: Run) -> Result<()> {
+pub fn start(run: Run, open_settings: bool) -> Result<()> {
     unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
     // Animations need it for as long as the thread runs.
     let _queue =
         unsafe { CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })? };
     // For dragging things onto the bar.
     unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
-    App::new(run)?.main_loop();
+    let mut app = App::new(run)?;
+    if open_settings { app.open(What::Settings(Page::General), None, None); }
+    app.main_loop();
     Ok(())
 }
 

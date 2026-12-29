@@ -1464,6 +1464,7 @@ impl State {
     /// Whether the pill of an upright bar lies down over the windows to say all it has to say. What goes on for longer has
     /// done so when it was new, and does it again while it is pointed at.
     pub fn pill_lies(&self, monitor: isize) -> bool {
+        if !self.pill_enabled(monitor) { return false; }
         let (what, now) = (self.pill(monitor), Instant::now());
         let news = [self.told_until, self.song_until.filter(|_| what == Pill::Media)].into_iter().flatten().any(|t| t > now);
         let more = what != self.pill_rest() || news || self.keys.is_some_and(|k| k.monitor == monitor);
@@ -1471,7 +1472,10 @@ impl State {
     }
     /// Whether the pill stays off the bar, as it has nothing to say.
     pub fn pill_away(&self, monitor: isize) -> bool {
-        self.cfg.pill.at_rest == AtRest::Nothing && self.pill(monitor) == Pill::Idle
+        !self.pill_enabled(monitor) || (self.cfg.pill.at_rest == AtRest::Nothing && self.pill(monitor) == Pill::Idle)
+    }
+    pub fn pill_enabled(&self, monitor: isize) -> bool {
+        self.cfg.bar.island_visible(Island::Pill) && self.cfg.bar.is_on(Island::Pill, self.key(monitor))
     }
     /// T3 Code, if it is installed.
     pub fn t3(&self) -> Option<&os::apps::App> {

@@ -261,7 +261,7 @@ impl Island {
     pub fn meter(self) -> bool {
         matches!(self, Island::Memory | Island::Cpu | Island::Gpu | Island::Disk | Island::Network)
     }
-    /// The pill, the apps and the clock are the bar itself; the rest can be switched off.
+    /// Essential islands take priority when fitting the bar, even though users may hide them.
     pub fn fixed(self) -> bool {
         matches!(self, Island::RustShell | Island::Pill | Island::Apps | Island::Status)
     }
@@ -535,6 +535,8 @@ pub struct Bar {
     pub show_desktop: bool,
     /// Whether the quick RustShell controls island is drawn. Its position stays saved.
     pub show_rustshell: bool,
+    /// Explicitly hidden essential islands retain their saved position and tray pins.
+    pub hidden_islands: Vec<Island>,
     pub left: Vec<Island>,
     pub right: Vec<Island>,
     /// Neither islands nor apps can be dragged to another place.
@@ -768,6 +770,13 @@ impl Bar {
             // Hide the quick-control island without discarding the user's position.
             if to.is_none() { return; }
         }
+        if i.fixed() && i != Island::RustShell || i == Island::Tray {
+            self.hidden_islands.retain(|x| *x != i);
+            if to.is_none() {
+                self.hidden_islands.push(i);
+                return;
+            }
+        }
         if self.zone(i) == to {
             return;
         }
@@ -818,6 +827,7 @@ impl Bar {
         let new = Bar::default();
         (self.left, self.order, self.right) = (new.left, new.order, new.right);
         self.show_desktop = new.show_desktop;
+        self.hidden_islands.clear();
         self.place_tray();
         for s in self.screens.values_mut() {
             s.without.clear();
@@ -875,9 +885,11 @@ impl Bar {
                 self.order.insert(at.min(self.order.len()), must);
             }
         }
+        let mut hidden = std::collections::HashSet::new();
+        self.hidden_islands.retain(|i| (i.fixed() && *i != Island::RustShell || *i == Island::Tray) && hidden.insert(*i));
         for s in self.screens.values_mut() {
-            // The pill is what comes out when the rest of the bar is hidden.
-            s.without.retain(|i| *i != Island::Pill);
+            let mut hidden = std::collections::HashSet::new();
+            s.without.retain(|i| hidden.insert(*i));
             for p in [&mut s.islands_positions, &mut s.classic_positions] {
                 p.retain(|_, v| v.is_finite());
                 for v in p.values_mut() { *v = v.clamp(0.0, 1.0); }
@@ -966,6 +978,7 @@ impl Bar {
     }
 
     pub fn island_visible(&self, island: Island) -> bool {
+        if self.hidden_islands.contains(&island) { return false; }
         match island {
             Island::RustShell => self.show_rustshell,
             Island::ShowDesktop => self.show_desktop,
@@ -1320,6 +1333,7 @@ impl Default for Bar {
             order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, ShowDesktop],
             show_desktop: true,
             show_rustshell: true,
+            hidden_islands: vec![],
             left: vec![],
             right: vec![],
             locked: false,
@@ -1831,6 +1845,27 @@ mod tests {
         assert_eq!(restored.look.tint, 0.47);
     }
     use super::*;
+    #[test]
+    fn every_island_can_be_disabled_and_restored() {
+        let mut cfg = Config::default();
+        cfg.bar.toggle_tray_pin("app:mail:1");
+        for &i in Island::ALL { cfg.bar.put(i, Some(Zone::Middle)); }
+        for &i in Island::ALL { cfg.bar.put(i, None); }
+        let mut cfg = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+        assert!(cfg.bar.islands().all(|i| !cfg.bar.island_visible(i)));
+        assert_eq!(cfg.bar.tray_pins, ["app:mail:1"]);
+        for classic in [true, false] {
+            cfg.bar.switch_classic(classic);
+            assert!(cfg.bar.islands().all(|i| !cfg.bar.island_visible(i)));
+        }
+        cfg.bar.place_tray();
+        assert!(!cfg.bar.island_visible(Island::Tray));
+        for &i in Island::ALL {
+            cfg.bar.put(i, Some(Zone::Right));
+            assert_eq!(cfg.bar.zone(i), Some(Zone::Right));
+            assert!(cfg.bar.island_visible(i));
+        }
+    }
     #[test]
     fn rustshell_island_visibility_migrates_and_keeps_its_position() {
         let mut cfg = Config::parse("[bar]\norder = ['cpu', 'rust-shell', 'status', 'pill', 'apps']");
@@ -2361,7 +2396,7 @@ mod tests {
         let mut c = Config::parse(&toml::to_string_pretty(&c).unwrap());
         c.bar.hide = Hide::Never;
         assert_eq!((c.bar.hide_on("tv"), c.bar.hide_on("desk"), c.bar.hide_on("new")), (Hide::Always, Hide::Never, Hide::Never));
-        assert_eq!((c.bar.is_on(Island::Disk, "desk"), c.bar.is_on(Island::Pill, "desk"), c.bar.is_on(Island::Disk, "tv")), (false, true, true));
+        assert_eq!((c.bar.is_on(Island::Disk, "desk"), c.bar.is_on(Island::Pill, "desk"), c.bar.is_on(Island::Disk, "tv")), (false, false, true));
         c.bar.on_screen("tv", |s| s.hide = None);
         assert!(!c.bar.screens.contains_key("tv"));
         c.bar.reset_layout();

@@ -440,12 +440,18 @@ pub fn level_popup(ui: &mut Ui) {
     };
     let mut a = ui.p.area().inset(16.0, 0.0);
     ui.p.icon(icon, a.cut_left(20.0), 17.0, c.text);
-    ui.right(&percent(value), a.cut_right(48.0), 13.0, 600, c.text);
+    // Keep digits away from the rounded edge and confine the changing value to one text box.
+    let mut label = a.cut_right(56.0);
+    label = label.center(label.w, 24.0);
+    ui.p.clip(label);
+    ui.center(&percent(value), label, 13.0, 600, c.text);
+    ui.p.unclip();
+    a.cut_right(6.0);
     a.cut_left(12.0);
     let track = a.center(a.w, if c.material { 9.0 } else { 6.0 });
     ui.p.fill(track, track.h / 2.0, c.track);
     if value > 0.0 {
-        ui.p.fill(rect(track.x, track.y, (track.w * value).max(track.h), track.h), track.h / 2.0, c.accent);
+        ui.p.fill(rect(track.x, track.y, (track.w * value.clamp(0.0, 1.0)).max(track.h).min(track.w), track.h), track.h / 2.0, c.accent);
     }
 }
 

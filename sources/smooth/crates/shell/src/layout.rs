@@ -69,10 +69,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let always = if bar.recycle_bin { 2.0 } else { 1.0 } * bar::SLOT;
     let owner = grown.map(|(i, _)| i);
-    let (n, titles) = (st.tasks_on(ctx.monitor).len(), bar::titles(st, *ctx).1);
+    // A monitor with its apps island switched off must not reserve invisible task icons or labels.
+    let has_apps = items.iter().any(|i| i.kind == Island::Apps);
+    let (n, titles) = if has_apps { (st.tasks_on(ctx.monitor).len(), bar::titles(st, *ctx).1) } else { (0, 0.0) };
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (10.0 + always + if edge.upright() { 0.0 } else { bar::search_width(st, *ctx) }, width - margin * 2.0 - others - titles);
+        let least = if has_apps { 10.0 + always + if edge.upright() { 0.0 } else { bar::search_width(st, *ctx) } } else { 0.0 };
+        let room = width - margin * 2.0 - others - titles;
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
@@ -415,6 +418,36 @@ mod tests {
     }
     fn apart(a: Rect, b: Rect) -> bool {
         a.x >= b.right() || b.x >= a.right() || a.y >= b.bottom() || b.y >= a.bottom()
+    }
+    #[test]
+    fn hidden_apps_do_not_displace_cpu_and_memory() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.order = vec![Island::Cpu, Island::Apps, Island::Status];
+        st.cfg.bar.set_combined(true);
+        st.cfg.bar.put(Island::Apps, None);
+        let cpu = bar::size(&st, &sh, ctx, Island::Cpu).0;
+        let status = bar::size(&st, &sh, ctx, Island::Status).0;
+        ctx.w = cpu + status + 2.0 * GAP + 2.0 * st.cfg.bar.distance + 4.0;
+        let fitted = islands(&st, &sh, &mut ctx, None);
+        assert!(fitted.iter().any(|p| p.0 == Island::Cpu), "{fitted:?}");
+        assert!(fitted.iter().all(|p| p.0 != Island::Apps));
+    }
+    #[test]
+    fn an_explicitly_hidden_pill_and_empty_bar_stay_hidden() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.pill.at_rest = AtRest::Dot;
+        st.volume_until = Some(std::time::Instant::now() + std::time::Duration::from_secs(60));
+        for &i in Island::ALL { st.cfg.bar.put(i, None); }
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            st.cfg.bar.edge = edge;
+            for classic in [true, false] {
+                st.cfg.bar.switch_classic(classic);
+                assert!(st.pill_away(ctx.monitor));
+                assert!(islands(&st, &sh, &mut ctx, None).is_empty());
+            }
+        }
     }
     #[test]
     fn the_pill_can_rest_in_other_ways() {

@@ -493,6 +493,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.right",
             "bar.meters",
             "bar.combine_meters",
+            "bar.hidden_islands",
             "bar.show_desktop",
             "bar.disk",
             "bar.drive",
@@ -893,7 +894,7 @@ fn islands(l: &mut List) {
             return;
         }
         l.section(tr("On the bar of this screen"));
-        for i in cfg.bar.islands().filter(|i| *i != Island::Pill && (*i != Island::Tray || cfg.bar.has_tray()) && cfg.bar.island_visible(*i)) {
+        for i in cfg.bar.islands().filter(|i| cfg.bar.island_visible(*i)) {
             let (on, key) = (cfg.bar.is_on(i, &key), key.clone());
             let act = Act::Set(Rc::new(move |c: &mut Config| {
                 c.bar.on_screen(&key, |s| {
@@ -922,10 +923,9 @@ fn islands(l: &mut List) {
     };
     for i in Island::ALL.iter().copied() {
         if cfg.bar.meters_joined() && i == Island::Memory { continue; }
-        let now = if i == Island::RustShell && !cfg.bar.show_rustshell { None } else { cfg.bar.zone(i) };
+        let now = if !cfg.bar.island_visible(i) { None } else { cfg.bar.zone(i) };
         let places = [(tr("Off"), None), (ends[0], Some(Zone::Left)), (tr("Middle"), Some(Zone::Middle)), (ends[1], Some(Zone::Right))];
-        // The tray is there as soon as something is pinned to it.
-        let places = places.iter().filter(|p| p.1.is_some() || !i.fixed() && i != Island::Tray);
+        let places = places.iter();
         let places: Vec<_> = places
             .map(|(name, z)| {
                 (*name, now == *z, {
@@ -934,13 +934,8 @@ fn islands(l: &mut List) {
                 })
             })
             .collect();
-        match i {
-            Island::Tray if !cfg.bar.has_tray() => {}
-            _ => {
-                let sub = l.room(i);
-                l.pick(if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory") } else { island_name(i) }, sub, &places)
-            }
-        }
+        let sub = l.room(i);
+        l.pick(if i == Island::Cpu && cfg.bar.meters_joined() { tr("Processor and memory") } else { island_name(i) }, sub, &places);
         if i == Island::Disk && now.is_some() {
             l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             // Known since the island measures them.
