@@ -351,6 +351,20 @@ mod tests {
     const TAB: u16 = VK_TAB.0;
 
     #[test]
+    fn volume_keys_have_a_single_owner_and_mute_does_not_repeat() {
+        let on = On { extra_shortcuts: false, win: false, alt_tab: false, clips: false, ..ALL };
+        for (vk, key) in [(VK_VOLUME_UP, Key::VolumeUp), (VK_VOLUME_DOWN, Key::VolumeDown), (VK_VOLUME_MUTE, Key::Mute)] {
+            let press = [(vk.0, true), (vk.0, true), (vk.0, false)];
+            let v = run(&mut Machine::default(), &on, &press);
+            assert!(v.iter().all(|v| v.swallow && !v.mask));
+            assert_eq!(v[0].key, Some(key));
+            assert_eq!(v[1].key, (key != Key::Mute).then_some(key));
+            assert_eq!(v[2].key, None);
+            let off = On { volume: false, ..on };
+            assert!(run(&mut Machine::default(), &off, &press).iter().all(|v| *v == Verdict::default()));
+        }
+    }
+    #[test]
     fn win_alone_opens_start_and_hides_it_from_windows() {
         let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (LWIN, true), (LWIN, false)]);
         assert_eq!(v[2], Verdict { swallow: false, mask: true, key: Some(Key::Win) });

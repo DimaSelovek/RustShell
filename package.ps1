@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 & .\build.ps1 -Offline:$Offline
-$name = 'RustShell-0.4.0-Expressive'
+$name = 'RustShell-0.4.1-Expressive'
 $output = Join-Path $PSScriptRoot "dist/$name"
 New-Item -ItemType Directory -Force $output | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem

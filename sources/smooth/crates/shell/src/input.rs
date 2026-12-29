@@ -550,6 +550,11 @@ impl App {
                     self.dirty |= topic::MEDIA;
                 }
             }
+            Slide::EdgeBlur => self.set(|c| c.bar.blur_strength = (v * 100.0).round() as u8),
+            Slide::MicaClosed => self.set(|c| c.look.mica_closed = (v * 100.0).round() as u8),
+            Slide::MicaOpen => self.set(|c| c.look.mica_open = (v * 100.0).round() as u8),
+            Slide::MicaFiles => self.set(|c| c.look.mica_files = (v * 100.0).round() as u8),
+            Slide::MicaTasks => self.set(|c| c.look.mica_tasks = (v * 100.0).round() as u8),
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),
         }

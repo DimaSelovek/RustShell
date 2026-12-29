@@ -97,6 +97,53 @@ pub fn register_resident(dirs: &[PathBuf]) {
     }
 }
 
+/// SHOpenFolderAndSelectItems looks for the destination BEFORE launching its
+/// folder verb. Keep the common destinations registered while RustShell is
+/// the chosen folder handler, even when there are no file windows open.
+/// This STA owns its message queue, window and cookies, never the bar's UI.
+pub struct FolderSelections {
+    thread: std::thread::JoinHandle<()>,
+    id: u32,
+}
+
+impl FolderSelections {
+    pub fn start() -> Option<Self> {
+        let (ready, queue) = std::sync::mpsc::channel();
+        let thread = std::thread::Builder::new().name("folder-selections".into()).spawn(move || {
+            unsafe {
+                if OleInitialize(None).is_err() { return; }
+                let mut msg = MSG::default();
+                let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+                let id = windows_sys::Win32::System::Threading::GetCurrentThreadId();
+                if ready.send(id).is_ok() {
+                    let mut dirs = Vec::new();
+                    for key in [&FOLDERID_Downloads, &FOLDERID_Desktop, &FOLDERID_Documents, &FOLDERID_Pictures, &FOLDERID_Videos, &FOLDERID_Music] {
+                        if let Some(dir) = crate::sh::known_dir(key) {
+                            if !dirs.contains(&dir) { dirs.push(dir); }
+                        }
+                    }
+                    register_resident(&dirs);
+                    while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                        let _ = DispatchMessageW(&msg);
+                    }
+                    revoke();
+                }
+                OleUninitialize();
+            }
+        }).ok()?;
+        let id = queue.recv().ok()?;
+        Some(Self { thread, id })
+    }
+}
+
+impl Drop for FolderSelections {
+    fn drop(&mut self) {
+        if !self.thread.is_finished() {
+            unsafe { let _ = PostThreadMessageW(self.id, WM_QUIT, WPARAM(0), LPARAM(0)); }
+        }
+    }
+}
+
 /// The window now shows `dir`: the shell matches later requests against it.
 pub fn navigated(hwnd: isize, dir: &Path) {
     *DIR.lock().unwrap() = dir.to_string_lossy().into_owned();

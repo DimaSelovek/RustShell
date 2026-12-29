@@ -73,7 +73,7 @@ fn shell_palette_roundtrip() {
     }
 }
 
-fn tool_appearance() {
+fn tool_appearance(tasks: bool) {
     use smooth_core::color::{rgb, Color};
     use smooth_core::config::{Config, Theme};
     use winrust_common::style;
@@ -92,15 +92,18 @@ fn tool_appearance() {
         mode
     } else { dark };
     style::set_shell_tones(light, night, dark);
+    if system.transparency && util::win11() {
+        winrust_common::mica::configure(if tasks { look.mica_tasks } else { look.mica_files });
+    }
 }
 
 fn main() {
     // Each role owns its own Win32 event loop. Dispatch before taking the shell mutex.
     let args: Vec<String> = winrust_common::launch::args().skip(1).collect();
     if let Some(first) = args.first() {
-        let files = || { tool_appearance(); rust_explorer::run() };
+        let files = || { tool_appearance(false); rust_explorer::run() };
         match first.as_str() {
-            "--tasks" | "--real-taskmgr" => { tool_appearance(); return rtaskmgr_win32::run(); }
+            "--tasks" | "--real-taskmgr" => { tool_appearance(true); return rtaskmgr_win32::run(); }
             "--files" | "--bin" | "--new-window" => return files(),
             s if std::path::Path::new(s).is_absolute() || s.starts_with("/select,") => return files(),
             _ => {}

@@ -38,6 +38,7 @@ pub enum Backdrop {
     Material { sigma: f32, alpha: f32 },
     /// The wallpaper, blurred once. Placed at the origin of the overlay.
     Wallpaper(CompositionBrush),
+    Mica { brush: CompositionBrush, strength: u8 },
     Solid,
 }
 
@@ -49,6 +50,7 @@ pub fn tint_color(v: Color, clear: bool) -> Color {
     if clear { v.alpha(v.a * 0.58) } else { v }
 }
 
+#[derive(Clone)]
 pub struct GlassStyle {
     pub backdrop: Backdrop,
     scale: f32,
@@ -222,7 +224,7 @@ impl Glass {
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
         let clear = matches!(s.backdrop, Backdrop::Clear);
-        let glass = !matches!(s.backdrop, Backdrop::Solid | Backdrop::Material { .. });
+        let glass = !matches!(s.backdrop, Backdrop::Solid | Backdrop::Material { .. } | Backdrop::Mica { .. });
         // Clip the tint and blur together. Nothing fills the gap up to the rim.
         if glass {
             let inset = CLEAR_INSET * s.scale;
@@ -256,7 +258,7 @@ impl Glass {
                     self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?;
                 }
             }
-            Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
+            Backdrop::Wallpaper(b) | Backdrop::Mica { brush: b, .. } => self.backdrop.SetBrush(b)?,
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
         }
         if let Some(f) = &*self.frost.borrow() {
@@ -271,7 +273,7 @@ impl Glass {
         }
         // The wallpaper is drawn as if the sprite were the whole screen.
         let expr = |e: &HSTRING| self.expr(e);
-        if let Backdrop::Wallpaper(_) = s.backdrop {
+        if matches!(s.backdrop, Backdrop::Wallpaper(_) | Backdrop::Mica { .. }) {
             self.backdrop.StopAnimation(h!("Offset"))?;
             self.backdrop.StopAnimation(h!("Size"))?;
             self.backdrop.SetOffset(Vector3::default())?;
@@ -282,6 +284,8 @@ impl Glass {
         }
         let tone = |v: Color| match s.backdrop {
             Backdrop::Material { alpha, .. } => v.alpha(alpha),
+            // Preserve a contrast floor even at full strength on a white/black wallpaper.
+            Backdrop::Mica { strength, .. } => p.solid.mix(v, 0.18).alpha(1.0 - strength as f32 * 0.0048),
             _ => tint_color(v, clear),
         };
         let tint = c.CreateLinearGradientBrush()?;

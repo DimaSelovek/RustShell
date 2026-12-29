@@ -15,7 +15,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let mut cr: RECT = std::mem::zeroed();
     GetClientRect(hwnd, &mut cr);
     thread_local!(static FRAME: BackBuffer = const { BackBuffer::new() });
-    let dc = FRAME.with(|f| f.get(wdc, cr.right, cr.bottom));
+    let dc = FRAME.with(|f| f.get_mica(wdc, cr.right, cr.bottom));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     BUSY.set(false);
     let bg = CreateSolidBrush(pal().bg);
@@ -97,6 +97,7 @@ pub(crate) unsafe fn paint_nav(hwnd: HWND) {
     let grip = hv(4999, NAV_DRAG.get().is_some() || NAV_GRIP_HOT.get());
     let gw = if grip > 0.05 { sc(2).max(2) } else { 1 };
     fill(dc, rc(cr.right - gw, 0, cr.right, cr.bottom), mix(pal().line, pal().accent, grip), 0); // hairline/splitter between the pane and the list
+    winrust_common::mica::prepare(dc, cr.right, cr.bottom, pal().bg);
     FRAME.with(|f| f.show(wdc, &cr));
     SelectObject(dc, of);
     if BUSY.get() { winrust_common::frames::next(hwnd, 4); } else { KillTimer(hwnd, 4); }

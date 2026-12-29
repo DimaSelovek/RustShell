@@ -1,5 +1,31 @@
 # Changelog
 
+## RustShell 0.4.1 Preview
+
+Windows 11 x64 · RustShell.exe · Material Expressive / Liquid
+
+### Что нового
+
+- **Прогрессивное размытие** под панелью. В «Настройки → Панель» выберите силу и направление усиления эффекта к краю экрана или к центру.
+- **Mica** с четырьмя независимыми ползунками в «Настройки → Оформление». Отдельно регулируйте оттенок обоев для свёрнутых капсул, раскрытых панелей, Проводника и Диспетчера задач. При 0% сохраняется обычный фон. Для применения в утилитах откройте их заново.
+- **Громкость**. При включённых настройках «Индикатор громкости и яркости» и «Клавиши громкости» RustShell обрабатывает нажатия и показывает одну плашку. Изменения звука из Windows больше не вызывают вторую плашку.
+- **Проводник** быстрее открывает «Загрузки» и другие стандартные папки по команде «Показать в папке», когда RustShell назначен обработчиком папок.
+- Параметры Mica и размытия можно экспортировать и импортировать вместе с остальными настройками.
+
+### What's new
+
+- **Progressive blur** under the taskbar. Set the intensity and direction in Settings → Bar.
+- **Mica** intensity controls for collapsed islands, expanded panels, Explorer and Task Manager in Settings → Appearance. Set a slider to 0% to keep the usual background. Reopen the tools to apply changes.
+- **Volume keys** now show a single indicator when both “Volume and brightness popup” and “Volume keys” are on. Windows audio changes no longer trigger a second popup.
+- **Show in folder** opens Downloads and other common folders faster when RustShell handles folders.
+- Portable settings now include Mica and progressive blur.
+
+### Установка / Installation
+
+Скачайте `RustShell.exe`. Для эффектов включите прозрачность в Windows 11. Команда `RustShell.exe --try` запускает пробный режим. Команда `RustShell.exe --restore` возвращает панель Windows и прежний обработчик папок.
+
+Download `RustShell.exe`. Enable transparency effects in Windows 11. Use `RustShell.exe --try` for preview mode or `RustShell.exe --restore` to restore the Windows taskbar and previous folder handler.
+
 ## RustShell 0.4.0 Preview
 
 Windows 11 x64 · один файл RustShell.exe · Material Expressive и Liquid

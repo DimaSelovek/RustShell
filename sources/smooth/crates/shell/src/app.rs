@@ -191,6 +191,7 @@ pub struct App {
     tray_menu: Option<TrayMenu>,
     passing: Option<Passing>,
     // The world outside.
+    folder_selections: Option<rust_explorer::FolderSelections>,
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
     reached: Vec<isize>,
@@ -296,6 +297,7 @@ impl App {
             passing: None,
             active: false,
             tray_menu: None,
+            folder_selections: None,
             covered: vec![],
             reached: vec![],
             revealed: None,
@@ -337,6 +339,7 @@ impl App {
             a.at(t, now);
         }
         a.eco_timer(false);
+        a.sync_folder_selections();
         a.arrived();
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
@@ -539,6 +542,7 @@ impl App {
             }
             Tick::LayoutApply => self.apply_input_layout(),
             Tick::Minute => {
+                self.sync_folder_selections();
                 self.st.now = util::local_now();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
@@ -730,6 +734,7 @@ impl App {
                 }
             }
             Ev::Settings(what) => {
+                self.sync_folder_selections();
                 // SPI_SETDESKWALLPAPER
                 if what == 0x14 {
                     self.wallpaper();
@@ -760,6 +765,8 @@ impl App {
             Ev::Brightness => { let _ = self.to.light.send(power::Cmd::Refresh); }
             Ev::Power => self.power(),
             Ev::Explorer => {
+                self.folder_selections = None;
+                self.sync_folder_selections();
                 // A new taskbar knows nothing about the old one, nor about our strips.
                 if !self.run.trial && self.st.cfg.general.replace_taskbar {
                     taskbar::cover_again();
@@ -910,15 +917,9 @@ impl App {
             Msg::Sound(s) => {
                 // While a slider is being dragged it knows better.
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
-                let ready = std::mem::replace(&mut st.sound_ready, true);
+                // Windows may already be showing its own indicator. Only inputs handled
+                // by RustShell open our popup. Endpoint notifications just sync the level.
                 if !mine && st.sound != s {
-                    let changed = (st.sound.volume - s.volume).abs() >= 0.005 || st.sound.muted != s.muted;
-                    if ready && changed && st.sound.device == s.device && st.cfg.bar.level_popup {
-                        let (x, y) = util::cursor();
-                        let target = util::monitor_at(x, y);
-                        let monitor = if self.screens.iter().any(|o| o.m.id == target) { target } else { st.main };
-                        st.show_level(monitor, None);
-                    }
                     st.sound = s;
                     self.dirty |= topic::SOUND;
                 }
@@ -1257,12 +1258,13 @@ impl App {
     pub fn take_over(&mut self) {
         let g = &self.st.cfg.general;
         let on = !self.run.trial;
-        let wanted = on && !self.game && (g.win_key || g.alt_tab || g.win_e || g.task_manager_key);
+        let volume = g.media_keys && self.st.cfg.bar.level_popup;
+        let wanted = on && !self.game && (g.win_key || g.alt_tab || g.win_e || g.task_manager_key || volume);
         keys::WIN.store(wanted && g.win_key, Relaxed);
         keys::ALT_TAB.store(wanted && g.alt_tab, Relaxed);
         keys::WIN_E.store(wanted && g.win_e, Relaxed);
         keys::TASK_MANAGER.store(wanted && g.task_manager_key, Relaxed);
-        keys::VOLUME.store(false, Relaxed);
+        keys::VOLUME.store(wanted && volume, Relaxed);
         keys::CLIPS.store(false, Relaxed);
         if !wanted {
             keys::stop();
@@ -1275,6 +1277,7 @@ impl App {
             keys::ALT_TAB.store(false, Relaxed);
             keys::WIN_E.store(false, Relaxed);
             keys::TASK_MANAGER.store(false, Relaxed);
+            keys::VOLUME.store(false, Relaxed);
             self.say("Клавиши остались у Windows", "Не удалось подключить сочетания клавиш.");
         }
         if on && self.st.cfg.general.replace_taskbar {
@@ -1687,7 +1690,7 @@ impl App {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();
-                self.st.default_explorer = crate::install::default_explorer();
+                self.sync_folder_selections();
                 self.st.claude_ready = crate::install::claude_ready();
             }
             _ => {}
@@ -2135,7 +2138,7 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, g.alt_tab, g.win_e, g.task_manager_key, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+            (g.replace_taskbar, g.win_key, g.alt_tab, g.win_e, g.task_manager_key, g.media_keys && c.bar.level_popup, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
         };
         if g(&was) != g(&now) {
             self.take_over();
@@ -2216,7 +2219,17 @@ impl App {
     pub fn quit(&mut self) {
         self.quit = true;
     }
+    pub fn sync_folder_selections(&mut self) {
+        self.st.default_explorer = crate::install::default_explorer();
+        if self.run.trial || self.run.hands_off || !self.st.default_explorer {
+            self.folder_selections = None;
+        } else if self.folder_selections.is_none() {
+            self.folder_selections = rust_explorer::FolderSelections::start();
+        }
+    }
+
     fn leave(&mut self) {
+        self.folder_selections = None;
         self.screen_time();
         self.save();
         audio::stop_listening();
@@ -2284,13 +2297,31 @@ fn expressive_bar_round_trip() -> Result<()> {
     show_bar(&mut a);
     // Native host-backdrop and gradient-mask creation, live toggle and fullscreen cleanup.
     if a.st.look.transparency && smooth_platform::util::win11() {
-        a.set(|c| c.bar.edge_blur = true);
+        a.set(|c| {
+            c.look.mica_closed = 72;
+            c.look.mica_open = 39;
+            c.bar.edge_blur = true;
+        });
+        a.restyle();
+        assert_eq!(a.screens[0].mica_strengths(), (72, 39));
         show_bar(&mut a);
         assert!(a.screens[0].edge_blur_visible());
         a.screens[0].keep_off(&a.st, true);
         assert!(!a.screens[0].edge_blur_visible());
         a.screens[0].keep_off(&a.st, false);
         assert!(a.screens[0].edge_blur_visible());
+        a.set(|c| {
+            c.bar.blur_direction = smooth_core::config::BlurDirection::Inward;
+            c.bar.blur_strength = 100;
+            c.look.mica_closed = 0;
+        });
+        a.restyle();
+        show_bar(&mut a);
+        assert!(a.screens[0].edge_blur_visible());
+        assert_eq!(a.screens[0].mica_strengths(), (0, 39));
+        a.set(|c| c.bar.blur_strength = 0);
+        show_bar(&mut a);
+        assert!(!a.screens[0].edge_blur_visible());
         a.set(|c| c.bar.edge_blur = false);
         show_bar(&mut a);
         assert!(!a.screens[0].edge_blur_visible());
@@ -2394,6 +2425,28 @@ fn expressive_bar_round_trip() -> Result<()> {
     }
     a.set(|c| c.bar.order = vec![Island::Cpu, Island::Apps, Island::Pill, Island::Memory, Island::Status]);
     show_bar(&mut a);
+    // A native volume change updates the bar without opening a second popup.
+    let mut sound = a.st.sound.clone();
+    sound.volume = 0.4;
+    a.message(Msg::Sound(sound.clone()));
+    sound.volume = 0.6;
+    a.message(Msg::Sound(sound.clone()));
+    assert_eq!(a.st.sound, sound);
+    assert!(!a.st.level_visible(monitor));
+
+    // Redirect key commands to a test channel before exercising the real UI.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let real_audio = std::mem::replace(&mut a.to.audio, tx);
+    a.message(Msg::Key(keys::Key::VolumeUp));
+    assert!(matches!(rx.try_recv(), Ok(audio::Cmd::Step(2))));
+    assert!(a.st.level_visible(monitor));
+    let until = a.st.volume_until;
+    sound.volume = 0.625;
+    a.message(Msg::Sound(sound));
+    assert_eq!(a.st.volume_until, until);
+    assert!(rx.try_recv().is_err());
+    a.to.audio = real_audio;
+
     // Exercise the overlay without changing the user's audio or brightness.
     a.revealed = None;
     a.covered = vec![monitor];

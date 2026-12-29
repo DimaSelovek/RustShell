@@ -88,7 +88,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
             _ => c.solid,
         };
         // Keep pastel controls legible, let neutral islands show the shared backdrop.
-        let tone = if st.look.transparency && st.cfg.look.material_blur != smooth_core::config::MaterialBlur::Off
+        let tone = if st.look.transparency && (st.cfg.look.material_blur != smooth_core::config::MaterialBlur::Off || st.cfg.look.mica_closed > 0)
             && matches!(i, Island::Cpu | Island::Apps | Island::Status | Island::Network | Island::Disk | Island::Tray) {
             tone.alpha(0.35)
         } else { tone };

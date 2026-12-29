@@ -200,6 +200,13 @@ impl List<'_, '_, '_> {
         }
         Some(r)
     }
+    fn percentage(&mut self, title: &str, value: u8, control: Slide) {
+        if let Some(q) = self.row(title, "", 268.0) {
+            let r = rect(q.right() - 260.0, q.cy() - 15.0, 202.0, 30.0);
+            self.ui.slider(r, value as f32 / 100.0, None, title, control);
+            self.ui.center(&format!("{value}%"), rect(r.right() + 6.0, q.y, 52.0, q.h), 13.0, 600, self.ui.c.text);
+        }
+    }
     fn toggle(&mut self, title: &str, sub: &str, on: bool, f: fn(&mut Config)) {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
@@ -329,6 +336,17 @@ fn rows(l: &mut List, p: Page) {
                 l.pick(tr("Material blur"), tr("Uses Windows transparency effects"),
                     picks!(cfg.look.material_blur, look.material_blur; tr("No blur") => MaterialBlur::Off, tr("Light blur") => MaterialBlur::Light, tr("Medium blur") => MaterialBlur::Medium));
             }
+            l.section("Mica");
+            l.note(tr("Wallpaper colour intensity. At 0% the regular background is used."));
+            l.percentage(tr("Collapsed islands"), cfg.look.mica_closed, Slide::MicaClosed);
+            l.percentage(tr("Expanded panels"), cfg.look.mica_open, Slide::MicaOpen);
+            l.percentage(tr("File Explorer"), cfg.look.mica_files, Slide::MicaFiles);
+            l.percentage(tr("Task Manager"), cfg.look.mica_tasks, Slide::MicaTasks);
+            l.note(tr("Reopen Explorer and Task Manager to apply changes."));
+            if !st.look.transparency || !smooth_platform::util::win11() {
+                l.note(tr("Requires Windows 11 with transparency effects enabled."));
+            }
+            l.section(tr("Appearance"));
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));
@@ -347,8 +365,17 @@ fn rows(l: &mut List, p: Page) {
                 (tr("Classic"), cfg.bar.classic, Rc::new(|c: &mut Config| c.bar.switch_classic(true)) as Change),
             ]);
             if cfg.bar.classic { l.note(tr("For an always visible taskbar, set auto-hide to Never. Fullscreen protection still applies.")); }
-            l.section(tr("Position"));
+            l.section(tr("Progressive blur"));
             l.toggle(tr("Edge blur"), tr("Fade the live background blur beneath the taskbar"), cfg.bar.edge_blur, |c| c.bar.edge_blur ^= true);
+            if cfg.bar.edge_blur {
+                l.percentage(tr("Blur strength"), cfg.bar.blur_strength, Slide::EdgeBlur);
+                l.pick(tr("Direction"), "", picks!(cfg.bar.blur_direction, bar.blur_direction;
+                    tr("To the edge") => BlurDirection::Edge, tr("Inwards") => BlurDirection::Inward));
+                if !st.look.transparency || !smooth_platform::util::win11() {
+                    l.note(tr("Requires Windows 11 with transparency effects enabled."));
+                }
+            }
+            l.section(tr("Position"));
             l.note(tr("Positions are saved separately for Islands and Classic."));
             l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
@@ -402,6 +429,9 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Apps"));
             l.pick(tr("Taskbar search"), "", picks!(cfg.bar.bar_search, bar.bar_search; tr("Off") => BarSearch::Off, tr("Search icon") => BarSearch::Icon, tr("Short box") => BarSearch::Short, tr("Long box") => BarSearch::Long));
             l.toggle(tr("Volume and brightness popup"), tr("Show the level separately from the player"), cfg.bar.level_popup, |c| c.bar.level_popup ^= true);
+            if cfg.bar.level_popup && !st.preview {
+                l.toggle(tr("Volume keys"), tr("Use the RustShell volume indicator instead of Windows"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
+            }
             l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);
             if let Some(q) = l.row(tr("App icon size"), "", 250.0) {
                 let size = cfg.bar.icon_size;

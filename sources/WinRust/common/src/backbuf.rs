@@ -25,6 +25,16 @@ impl BackBuffer {
     /// # Safety
     /// `wdc` is a valid DC of the window painted.
     pub unsafe fn get(&self, wdc: HDC, w: i32, h: i32) -> HDC {
+        unsafe { self.acquire(wdc, w, h, false) }
+    }
+
+    /// # Safety
+    /// As for get(), using a separate buffer for the Mica surface.
+    pub unsafe fn get_mica(&self, wdc: HDC, w: i32, h: i32) -> HDC {
+        unsafe { self.acquire(wdc, w, h, true) }
+    }
+
+    unsafe fn acquire(&self, wdc: HDC, w: i32, h: i32, mica: bool) -> HDC {
         let (mut dc, old, ow, oh) = self.0.get();
         if !old.is_null() && w <= ow && h <= oh {
             return dc;
@@ -34,7 +44,7 @@ impl BackBuffer {
             if dc.is_null() {
                 dc = CreateCompatibleDC(wdc);
             }
-            let bmp = if dc.is_null() { null_mut() } else { CreateCompatibleBitmap(wdc, w, h) };
+            let bmp = if dc.is_null() { null_mut() } else if mica { crate::mica::bitmap(wdc, w, h) } else { CreateCompatibleBitmap(wdc, w, h) };
             if bmp.is_null() {
                 self.0.set((dc, old, ow, oh));
                 return null_mut();

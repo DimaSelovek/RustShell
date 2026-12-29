@@ -9,7 +9,7 @@ use crate::win;
 use smooth_compose::parts::{Frame, Lens};
 use smooth_compose::play::{Away, Carrier, Held, Touch};
 use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
-use smooth_core::config::{Edge, Island};
+use smooth_core::config::{BlurDirection, Edge, Island};
 use smooth_core::{rect, Rect};
 use smooth_motion::Motion;
 use smooth_platform::taskbar::Strip;
@@ -135,6 +135,63 @@ pub enum Slot {
     Bar(Island),
 }
 
+#[derive(Clone, Copy, PartialEq)]
+struct EdgeProfile {
+    rect: Rect,
+    edge: Edge,
+    strength: u8,
+    direction: BlurDirection,
+}
+
+impl EdgeProfile {
+    // Smoothly crossfade four increasing blur radii. Always feather to zero on the
+    // desktop side, even when the strongest blur is facing into the screen.
+    fn opacity(self, layer: usize, t: f32) -> f32 {
+        let smooth = |v: f32| { let x = v.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
+        let depth = match self.direction {
+            BlurDirection::Edge => t,
+            BlurDirection::Inward => (1.0 - t) / 0.62,
+        };
+        smooth(t / 0.38) * smooth(depth * 4.0 - layer as f32)
+    }
+
+    fn build(self, c: &Compositor, scale: f32) -> Result<ContainerVisual> {
+        let group = c.CreateContainerVisual()?;
+        let r = self.rect;
+        group.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+        let size = Vector2 { X: r.w, Y: r.h };
+        group.SetSize(size)?;
+        let behind = c.CreateHostBackdropBrush()?;
+        let source = CompositionEffectSourceParameter::Create(h!("edge_backdrop"))?.cast::<IGraphicsEffectSource>()?;
+        let start = if self.edge == Edge::Top { 1.0 } else { 0.0 };
+        for (i, radius) in [2.0, 6.0, 13.0, 24.0].into_iter().enumerate() {
+            let sigma = radius * self.strength as f32 / 100.0 * scale;
+            let fx = smooth_compose::effect::Effect::blur(source.clone(), sigma);
+            let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+            brush.SetSourceParameter(h!("edge_backdrop"), &behind)?;
+            let gradient = c.CreateLinearGradientBrush()?;
+            gradient.SetMappingMode(CompositionMappingMode::Relative)?;
+            gradient.SetStartPoint(Vector2 { X: 0.0, Y: start })?;
+            gradient.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 - start })?;
+            let stops = gradient.ColorStops()?;
+            for n in 0..=24 {
+                let t = n as f32 / 24.0;
+                let alpha = (self.opacity(i, t) * 255.0).round() as u8;
+                let col = windows::UI::Color { A: alpha, R: 255, G: 255, B: 255 };
+                stops.Append(&c.CreateColorGradientStopWithOffsetAndColor(t, col)?)?;
+            }
+            let mask = c.CreateMaskBrush()?;
+            mask.SetSource(&brush)?;
+            mask.SetMask(&gradient)?;
+            let layer = c.CreateSpriteVisual()?;
+            layer.SetSize(size)?;
+            layer.SetBrush(&mask)?;
+            group.Children()?.InsertAtTop(&layer)?;
+        }
+        Ok(group)
+    }
+}
+
 pub struct Overlay {
     pub m: Monitor,
     pub scale: f32,
@@ -149,9 +206,10 @@ pub struct Overlay {
     classic_bg: smooth_compose::Glass,
     classic_on: bool,
     /// Created only on demand; behind all taskbar visuals, never in the input mask.
-    edge_blur: Option<(SpriteVisual, CompositionLinearGradientBrush, Option<(Edge, Rect)>)>,
+    edge_blur: Option<(ContainerVisual, EdgeProfile)>,
     touch: Touch,
     style: GlassStyle,
+    closed_style: GlassStyle,
     wall: Option<Layer>,
     lens: Lens,
     thumbs: Thumbs,
@@ -211,6 +269,7 @@ impl Overlay {
         root.Children()?.InsertAtTop(&touch.visual)?;
         root.Children()?.InsertAtTop(&bars)?;
         root.Children()?.InsertAtTop(&panels)?;
+        let style = GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?;
         let o = Overlay {
             ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
             m: m.clone(),
@@ -225,7 +284,8 @@ impl Overlay {
             classic_on: false,
             edge_blur: None,
             touch,
-            style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
+            closed_style: style.clone(),
+            style,
             wall: None,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
@@ -290,10 +350,23 @@ impl Overlay {
             _ => Backdrop::Live,
         };
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
-        if st.cfg.bar.classic { self.classic_bg.style(&self.style, &st.pal)?; }
+        self.closed_style = self.style.clone();
+        let look = &st.cfg.look;
+        if st.look.transparency && smooth_platform::util::win11() && (look.mica_closed > 0 || look.mica_open > 0) {
+            // The compositor supplies wallpaper pixels, independent of any foreground windows.
+            if let Ok(brush) = self.gfx.compositor.TryCreateBlurredWallpaperBackdropBrush().and_then(|b| b.cast::<CompositionBrush>()) {
+                if look.mica_closed > 0 {
+                    self.closed_style.backdrop = Backdrop::Mica { brush: brush.clone(), strength: look.mica_closed };
+                }
+                if look.mica_open > 0 {
+                    self.style.backdrop = Backdrop::Mica { brush, strength: look.mica_open };
+                }
+            }
+        }
+        if st.cfg.bar.classic { self.classic_bg.style(&self.closed_style, &st.pal)?; }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.level, &mut self.cargo].into_iter().flatten()) {
-            s.redo(&cx, &self.style)?;
+            s.redo(&cx, if matches!(s.what, What::Island(_)) { &self.closed_style } else { &self.style })?;
         }
         self.target = None;
         Ok(())
@@ -376,11 +449,16 @@ impl Overlay {
         let mut old = std::mem::take(&mut self.bar);
         for (i, r) in &places {
             let what = panel.as_ref().map(|p| &p.what).filter(|_| grown.is_some_and(|(owner, _)| owner == *i)).cloned().unwrap_or(What::Island(*i));
+            let collapsed = matches!(what, What::Island(_));
+            let style = if collapsed { &self.closed_style } else { &self.style };
             match old.iter().position(|b| b.0 == *i) {
                 Some(k) => {
                     let (_, mut s) = old.remove(k);
                     let held = shown.held.is_some_and(|h| h.0 == *i && h.2 == self.m.id);
                     let opens = matches!(s.what, What::Island(_)) && !matches!(what, What::Island(_));
+                    if collapsed != matches!(s.what, What::Island(_)) && st.cfg.look.mica_closed != st.cfg.look.mica_open && !st.cfg.bar.classic {
+                        s.glass.style(style, &st.pal)?;
+                    }
                     // Growing swings a little, going back does not.
                     let spring = match panel {
                         _ if held || unseen => None,
@@ -389,7 +467,7 @@ impl Overlay {
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
-                    s.set_flat(&cx, &self.style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
+                    s.set_flat(&cx, style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
                     s.update(&cx, &what, *r, dirty, spring)?;
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
@@ -405,8 +483,8 @@ impl Overlay {
                     self.bar.push((*i, s));
                 }
                 None => {
-                    let mut s = Surface::new(&cx, &self.style, size, &what, *r, edge)?;
-                    s.set_flat(&cx, &self.style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
+                    let mut s = Surface::new(&cx, style, size, &what, *r, edge)?;
+                    s.set_flat(&cx, style, st.cfg.bar.classic && !(*i == Island::Pill && (self.side == Side::Pill || st.pill() == Pill::Toast)))?;
                     let c = Carrier::new(&self.gfx, &s.glass)?;
                     self.bars.Children()?.InsertAtTop(&c.visual)?;
                     if first || !self.side.shows(*i) {
@@ -637,62 +715,41 @@ impl Overlay {
         Ok(())
     }
 
-    /// Feather the actual host backdrop towards the inside of the screen.
-    /// No snapshot of the wallpaper, no polling, and no new input region.
     fn update_edge_blur(&mut self, st: &State) -> Result<()> {
-        let enabled = st.cfg.bar.edge_blur && st.look.transparency && smooth_platform::util::win11();
-        if !enabled {
-            if let Some((visual, _, _)) = self.edge_blur.take() {
-                self.bars.Children()?.Remove(&visual)?;
+        let bar = &st.cfg.bar;
+        let enabled = bar.edge_blur && bar.blur_strength > 0 && st.look.transparency && smooth_platform::util::win11();
+        let profile = EdgeProfile {
+            rect: px(layout::edge_blur_rect(st, self.ctx), self.scale),
+            edge: bar.edge,
+            strength: bar.blur_strength,
+            direction: bar.blur_direction,
+        };
+        if !enabled || self.edge_blur.as_ref().is_some_and(|(_, p)| *p != profile) {
+            if let Some((group, _)) = self.edge_blur.take() {
+                self.bars.Children()?.Remove(&group)?;
             }
-            return Ok(());
         }
         let visible = self.side == Side::Here && !self.kept_off;
-        if !visible {
-            if let Some((visual, _, _)) = &self.edge_blur {
-                visual.SetIsVisible(false)?;
-            }
-            return Ok(());
+        if enabled && visible && self.edge_blur.is_none() {
+            let group = profile.build(&self.gfx.compositor, self.scale)?;
+            self.bars.Children()?.InsertAtBottom(&group)?;
+            self.edge_blur = Some((group, profile));
         }
-        let c = &self.gfx.compositor;
-        if self.edge_blur.is_none() {
-            let source = CompositionEffectSourceParameter::Create(h!("edge_backdrop"))?;
-            let blur = smooth_compose::effect::Effect::blur(source.cast::<IGraphicsEffectSource>()?, 10.0 * self.scale);
-            let effect = c.CreateEffectFactory(&blur)?.CreateBrush()?;
-            effect.SetSourceParameter(h!("edge_backdrop"), &c.CreateHostBackdropBrush()?)?;
-            let gradient = c.CreateLinearGradientBrush()?;
-            gradient.SetMappingMode(CompositionMappingMode::Relative)?;
-            for (offset, opacity) in [(0.0, 0.0), (0.18, 0.04), (0.42, 0.23), (0.70, 0.72), (1.0, 1.0)] {
-                let col = windows::UI::Color { A: (opacity * 255.0_f32).round() as u8, R: 255, G: 255, B: 255 };
-                gradient.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(offset, col)?)?;
-            }
-            let mask = c.CreateMaskBrush()?;
-            mask.SetSource(&effect)?;
-            mask.SetMask(&gradient)?;
-            let visual = c.CreateSpriteVisual()?;
-            visual.SetIsVisible(false)?;
-            visual.SetBrush(&mask)?;
-            self.bars.Children()?.InsertAtBottom(&visual)?;
-            self.edge_blur = Some((visual, gradient, None));
+        if let Some((group, _)) = &self.edge_blur {
+            group.SetIsVisible(visible)?;
         }
-        let (visual, gradient, last) = self.edge_blur.as_mut().unwrap();
-        let edge = st.cfg.bar.edge;
-        let r = px(layout::edge_blur_rect(st, self.ctx), self.scale);
-        if *last != Some((edge, r)) {
-            let (start, end) = if edge == Edge::Bottom { (0.0, 1.0) } else { (1.0, 0.0) };
-            gradient.SetStartPoint(Vector2 { X: 0.0, Y: start })?;
-            gradient.SetEndPoint(Vector2 { X: 0.0, Y: end })?;
-            visual.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
-            visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
-            *last = Some((edge, r));
-        }
-        visual.SetIsVisible(true)?;
         Ok(())
     }
 
     #[cfg(test)]
     pub(crate) fn edge_blur_visible(&self) -> bool {
-        self.edge_blur.as_ref().is_some_and(|(v, _, _)| v.IsVisible().unwrap_or(false))
+        self.edge_blur.as_ref().is_some_and(|(v, _)| v.IsVisible().unwrap_or(false))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mica_strengths(&self) -> (u8, u8) {
+        let strength = |s: &GlassStyle| match s.backdrop { Backdrop::Mica { strength, .. } => strength, _ => 0 };
+        (strength(&self.closed_style), strength(&self.style))
     }
 
     /// Take clicks exactly where there is glass.
@@ -1051,6 +1108,19 @@ impl Drop for Overlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn progressive_blur_has_no_hard_seam_and_reverses_the_peak() {
+        let p = EdgeProfile { edge: Edge::Bottom, rect: rect(0.0, 0.0, 200.0, 90.0), strength: 55, direction: BlurDirection::Edge };
+        let q = EdgeProfile { direction: BlurDirection::Inward, ..p };
+        for i in 0..4 {
+            assert_eq!(p.opacity(i, 0.0), 0.0);
+            assert_eq!(q.opacity(i, 0.0), 0.0);
+            assert_eq!(p.opacity(i, 1.0), 1.0);
+            assert_eq!(q.opacity(i, 1.0), 0.0);
+            assert!(q.opacity(i, 0.38) > 0.99);
+        }
+        assert!(p.opacity(1, 0.45) > p.opacity(2, 0.45));
+    }
     #[test]
     fn floating_panels_leave_their_islands_in_place() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };

@@ -33,6 +33,9 @@ pub(crate) unsafe fn layout_nav_and_list(cw: i32, ch: i32) {
     if live && prev_nw == nw && prev_dw == dw {
         return;
     }
+    if !nav.is_null() {
+        winrust_common::mica::frame(GetParent(nav), nw, top);
+    }
     NAV_LAST_NW.set(nw);
     NAV_LAST_DW.set(dw);
     // Live resize (drag / animation): the list moves sideways by the same amount its Name column changes, so Date, Type and

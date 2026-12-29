@@ -183,7 +183,7 @@ impl App {
             let (w, h) = (rc.right, rc.bottom);
             if w > 0 && h > 0 {
                 let mem = winapi::um::wingdi::CreateCompatibleDC(hdc);
-                let bmp = winapi::um::wingdi::CreateCompatibleBitmap(hdc, w, h);
+                let bmp = winrust_common::mica::bitmap(hdc.cast(), w, h);
                 let old = winapi::um::wingdi::SelectObject(mem, bmp as *mut _);
                 let g = G { dc: mem, s: self.scale, th: ui.th, fonts: &self.fonts };
                 let lay = self.compute_layout(&g, &ui, &d, w, h);
@@ -209,6 +209,7 @@ impl App {
                 self.draw_nav(&g, ui, lay);
                 self.draw_overlay(&g, ui, lay.client);
                 self.draw_run_dialog(&g, ui, lay);
+                winrust_common::mica::prepare(mem.cast(), w, h, ui.th.bg.c());
                 winapi::um::wingdi::BitBlt(hdc, 0, 0, w, h, mem, 0, 0, winapi::um::wingdi::SRCCOPY);
                 winapi::um::wingdi::SelectObject(mem, old);
                 winapi::um::wingdi::DeleteObject(bmp as *mut _);

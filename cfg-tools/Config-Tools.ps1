@@ -6,8 +6,8 @@ param(
 $ErrorActionPreference='Stop'
 $allowed=[ordered]@{
  general=@('auto_sleep','greeting','sleep_seconds','language','size','replace_taskbar','win_key','alt_tab','win_e','task_manager_key','media_keys','clips_key','clock','week_starts_monday')
- look=@('design','theme','glass','material_blur','tint','accent','style','speed','marquee','album_colour')
- bar=@('classic','bar_search','edge_gap','edge_blur','level_popup','anchor_start','combine_meters','free_position','edge','show_desktop','show_rustshell','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
+ look=@('design','theme','glass','material_blur','mica_closed','mica_open','mica_files','mica_tasks','tint','accent','style','speed','marquee','album_colour')
+ bar=@('classic','bar_search','edge_gap','edge_blur','blur_strength','blur_direction','level_popup','anchor_start','combine_meters','free_position','edge','show_desktop','show_rustshell','all_screens','apps_on','floating_panels','hide','reserve_space','icon_size','magnify','middle_click_closes','labels','disk')
  'bar.island_positions'=@('rust-shell','status','pill','apps','memory','cpu','disk','network','ai','github','screen-time','wallpaper','tray','desktop')
  'bar.islands_placement'=@('edge','free_position')
  'bar.classic_placement'=@('edge','free_position')
@@ -46,7 +46,7 @@ if($Action -eq 'Export'){
  if($map.Count -eq 0){throw 'No portable settings found.'}
  if(Test-Path -LiteralPath $File){$File=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($File))) ('RustShell-export-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.cfg')}
  $out=[Collections.Generic.List[string]]::new()
- $out.Add('# RustShell 0.4.0 portable settings; personal data excluded.')
+ $out.Add('# RustShell 0.4.1 portable settings; personal data excluded.')
  foreach($section in $map.Keys){$out.Add('');$out.Add("[$section]");foreach($key in $map[$section].Keys){$out.Add("$key = $($map[$section][$key])")}}
  [IO.File]::WriteAllLines($File,$out,[Text.UTF8Encoding]::new($false))
  Write-Host "Exported: $File"

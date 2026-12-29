@@ -127,6 +127,11 @@ pub enum Slide {
     App(String),
     Seek,
     Tint,
+    EdgeBlur,
+    MicaClosed,
+    MicaOpen,
+    MicaFiles,
+    MicaTasks,
     IconSize,
 }
 
@@ -411,7 +416,6 @@ pub struct State {
     pub volume_until: Option<Instant>,
     pub level_monitor: Option<isize>,
     pub brightness_level: Option<f32>,
-    pub sound_ready: bool,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -509,7 +513,6 @@ impl State {
             volume_until: None,
             level_monitor: None,
             brightness_level: None,
-            sound_ready: false,
             tray: vec![],
             weather: None,
             towns: vec![],

@@ -412,7 +412,7 @@ impl App {
                 if let Err(e) = crate::install::set_default_explorer(on) {
                     self.say(tr("That did not work"), &e.message());
                 }
-                self.st.default_explorer = crate::install::default_explorer();
+                self.sync_folder_selections();
                 self.dirty |= topic::VIEW;
             }
             Act::ClaudeSetup => {

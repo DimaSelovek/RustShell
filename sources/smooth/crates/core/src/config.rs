@@ -16,6 +16,7 @@ macro_rules! choice {
 }
 
 choice!(Edge { Bottom, Top });
+choice!(BlurDirection { Edge, Inward });
 choice!(BarSearch { Off, Icon, Short, Long });
 choice!(EdgeGap { Normal, Small, Large });
 choice!(
@@ -170,6 +171,11 @@ pub struct Look {
     pub theme: Theme,
     pub glass: Glass,
     pub material_blur: MaterialBlur,
+    /// Zero keeps the current design. Positive values reveal the wallpaper through a tonal tint.
+    pub mica_closed: u8,
+    pub mica_open: u8,
+    pub mica_files: u8,
+    pub mica_tasks: u8,
     /// 0.3 (clear) – 0.95 (nearly solid).
     pub tint: f32,
     /// `#rrggbb`; empty follows the wallpaper.
@@ -209,6 +215,8 @@ pub struct Bar {
     pub edge_gap: EdgeGap,
     /// Optional live, feathered backdrop at the screen edge.
     pub edge_blur: bool,
+    pub blur_strength: u8,
+    pub blur_direction: BlurDirection,
     pub bar_search: BarSearch,
     pub level_popup: bool,
     pub island_positions: BTreeMap<Island, f32>,
@@ -421,6 +429,10 @@ impl Default for Look {
             theme: Theme::Auto,
             glass: Glass::Live,
             material_blur: MaterialBlur::Off,
+            mica_closed: 0,
+            mica_open: 0,
+            mica_files: 0,
+            mica_tasks: 0,
             tint: 0.62,
             accent: String::new(),
             font: String::new(),
@@ -441,6 +453,8 @@ impl Default for Bar {
             anchor_start: false,
             edge_gap: EdgeGap::Normal,
             edge_blur: false,
+            blur_strength: 55,
+            blur_direction: BlurDirection::Edge,
             bar_search: BarSearch::Off,
             level_popup: true,
             island_positions: BTreeMap::new(),
@@ -577,6 +591,11 @@ impl Config {
         if desktop && !seen.contains(&Island::Desktop) {
             self.bar.order.push(Island::Desktop);
         }
+        self.bar.blur_strength = self.bar.blur_strength.min(100);
+        self.look.mica_closed = self.look.mica_closed.min(100);
+        self.look.mica_open = self.look.mica_open.min(100);
+        self.look.mica_files = self.look.mica_files.min(100);
+        self.look.mica_tasks = self.look.mica_tasks.min(100);
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
         if !matches!(self.look.accent.as_str(), "" | "windows") && Color::parse(&self.look.accent).is_none() {
@@ -618,6 +637,16 @@ mod tests {
         assert_eq!(saved.bar.order, order);
         assert!(saved.bar.free_position);
     }
+    #[test]
+    fn blur_settings_are_independent_bounded_and_backwards_compatible() {
+        let old = Config::parse("[bar]\nedge_blur = true");
+        assert_eq!((old.bar.blur_strength, old.look.mica_closed, old.look.mica_open), (55, 0, 0));
+        let cfg = Config::parse("[bar]\nblur_strength = 155\nblur_direction = 'inward'\n[look]\nmica_closed = 25\nmica_open = 87\nmica_tasks = 122\nmica_files = 50");
+        let saved = Config::parse(&toml::to_string(&cfg).unwrap());
+        assert_eq!((saved.bar.blur_direction, saved.bar.blur_strength), (BlurDirection::Inward, 100));
+        assert_eq!((saved.look.mica_closed, saved.look.mica_open, saved.look.mica_files, saved.look.mica_tasks), (25, 87, 50, 100));
+    }
+
     #[test]
     fn design_round_trip_preserves_glass_settings() {
         let mut cfg = Config::parse("[look]\nglass = 'wallpaper'\ntint = 0.47");

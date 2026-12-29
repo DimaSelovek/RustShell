@@ -1,4 +1,4 @@
-RustShell 0.4.0 Preview — переносимая сборка для Windows 11 x64
+RustShell 0.4.1 Preview — переносимая сборка для Windows 11 x64
 
 1. Скачайте RustShell.exe из релиза. Необходимые скрипты импорта/экспорта CFG находятся в каталоге cfg-tools исходного архива.
 2. Чтобы использовать пример настроек RustShell.cfg, запустите Import-CFG.cmd до первого запуска RustShell.
