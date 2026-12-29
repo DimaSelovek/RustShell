@@ -18,6 +18,7 @@ Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
 - Плавающий OSD громкости и яркости учитывается в фактической высоте окна отрисовки, в том числе при появлении и исчезновении. Нативный тест проверяет все четыре стороны экрана. / The real drawing window now covers the entire volume/brightness OSD through its animation; native bounds tested on all four edges.
 - Процессор, ОЗУ и GPU объединяются в один островок без дублирования. Каждый показатель открывает свои детали, GPU можно исключить из группы. / CPU, RAM and GPU now share one island with independent detail actions and an optional GPU toggle.
 - Исправлена атрибуция нагрузки дочерних программ: самостоятельный процесс AMD не записывается на CMD или PowerShell. / Independent child processes no longer incorrectly attribute GPU, CPU and memory usage to an orphan or interactive command shell.
+- Убран дублирующий выбор сторонних системных программ; встроенные Проводник и Диспетчер задач управляются прежними переключателями. / Removed the redundant Programs section; integrated Explorer and Task Manager toggles are unchanged.
 
 ## RustShell 0.4.1 Preview
 

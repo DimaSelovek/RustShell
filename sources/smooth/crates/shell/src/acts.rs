@@ -762,10 +762,6 @@ impl App {
                     self.say(tr("That did not work"), &e.message());
                 }
             }
-            Act::ChooseTool(t) => {
-                self.close(false);
-                jobs::choose_tool(&self.link, t);
-            }
             Act::KeepSettings => {
                 self.close(false);
                 jobs::keep_settings(&self.link, self.st.cfg.clone());

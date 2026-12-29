@@ -2,7 +2,7 @@
 use crate::ask::{self, Audience, Outcome, Who};
 use smooth_core::agents::{Agent, Maker};
 use smooth_core::color::Color;
-use smooth_core::config::{Ai, Config, Tool};
+use smooth_core::config::{Ai, Config};
 use smooth_core::date::{self, Date};
 use smooth_core::feeds::{self, Town, Weather};
 use smooth_core::i18n::tr;
@@ -133,7 +133,6 @@ pub enum Msg {
     Ejected(os::drives::Drive, bool),
     /// What is in the recycle bin now.
     Recycled(String),
-    ChosenTool(Tool, String),
     /// The settings are in the file the user chose, or what went wrong.
     Kept(Result<(), String>),
     /// Settings from such a file; `None` if there are none in it.
@@ -822,16 +821,6 @@ pub fn choose_icon(link: &Link, id: String) {
     thread("icon", move || {
         if let Some(p) = crate::pick::picture() {
             link.send(os::image::load(&p, 16).map_or_else(|e| Msg::Kept(Err(e.message())), |_| Msg::ChosenIcon(id, p)));
-        }
-    });
-}
-
-/// Let the user choose a program that stands in for one of Windows.
-pub fn choose_tool(link: &Link, t: Tool) {
-    let link = link.clone();
-    thread("tool", move || {
-        if let Some(p) = crate::pick::program() {
-            link.send(Msg::ChosenTool(t, p));
         }
     });
 }
