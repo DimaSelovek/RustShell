@@ -77,7 +77,7 @@ fn name(exe: &str) -> &str {
 }
 /// What starts programs that have nothing to do with it. Our own bar does, too.
 fn launcher(exe: &str) -> bool {
-    const ALL: [&str; 14] = [
+    const ALL: [&str; 15] = [
         "explorer.exe",
         "services.exe",
         "svchost.exe",
@@ -92,23 +92,34 @@ fn launcher(exe: &str) -> bool {
         "taskhostw.exe",
         "system",
         "smooth.exe",
+        "rustshell.exe",
     ];
     ALL.iter().any(|l| name(exe).eq_ignore_ascii_case(l))
+}
+/// Command interpreters can be an internal wrapper, rather than the app that actually does the work.
+fn command_shell(exe: &str) -> bool {
+    ["cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe", "openconsole.exe", "windowsterminal.exe"]
+        .iter().any(|shell| name(exe).eq_ignore_ascii_case(shell))
 }
 /// The process this one works for, or itself.
 fn owner<'a>(s: &'a Sample, all: &HashMap<u32, &'a Sample>, windows: &HashSet<u32>) -> &'a Sample {
     let mut now = s;
+    let mut actual = s;
     // Whoever takes more steps than there are processes goes in circles.
     for _ in all {
+        // Preserve the most recent real application below a command shell. A shell launched
+        // by a real app can still be its helper; an orphan/interactive shell must not absorb
+        // the GPU, CPU or memory of an unrelated child such as AMDRSServ.exe.
+        if !command_shell(&now.exe) { actual = now; }
         // A window of its own makes it an app, no matter who started it.
         if windows.contains(&now.id.pid) || launcher(&now.exe) {
-            return now;
+            return if command_shell(&now.exe) { actual } else { now };
         }
         // The number of one that is gone may belong to a newer process.
         let older = |p: &&&Sample| now.id.started != 0 && p.id.started != 0 && p.id.started <= now.id.started && !launcher(&p.exe);
         match all.get(&now.parent).filter(older) {
             Some(p) => now = p,
-            None => return now,
+            None => return if command_shell(&now.exe) { actual } else { now },
         }
     }
     s
@@ -186,6 +197,23 @@ mod tests {
         // So is whatever has a window.
         let all = [sample(10, 1, "store.exe", 0.125, 10), sample(20, 10, "game.exe", 0.5, 20), sample(30, 20, "helper.exe", 0.25, 30)];
         assert_eq!(list(all, &[20]), [is("game.exe", 0.75, 50), is("store.exe", 0.125, 10)]);
+    }
+    #[test]
+    fn a_command_shell_does_not_inherit_gpu_of_an_independent_amd_process() {
+        for launcher in [r"C:\Windows\System32\cmd.exe", "powershell.exe", "pwsh.exe"] {
+            let all = [sample(10, 99, launcher, 0.0, 10), sample(20, 10, "AMDRSServ.exe", 0.125, 50), sample(30, 20, "codec-helper.exe", 0.0, 20)];
+            // Whether the terminal has a window or merely survived its own parent.
+            for windows in [HashSet::new(), [10].into()] {
+                let top = top(&all, &windows, 5, By::Gpu, |all| if all.iter().any(|i| i.pid == 20) { 0.63 } else { 0.0 });
+                assert_eq!(top.len(), 1);
+                assert_eq!(top[0].exe, "AMDRSServ.exe");
+                assert_eq!(top[0].all.iter().map(|i| i.pid).collect::<Vec<_>>(), [20, 30]);
+                assert_eq!(top[0].gpu, 0.63);
+            }
+        }
+        let all = [sample(10, 99, "cmd.exe", 0.0, 10), sample(20, 10, "powershell.exe", 0.0, 10), sample(30, 20, "AMDRSServ.exe", 0.0, 50)];
+        let top = top(&all, &HashSet::new(), 5, By::Gpu, |all| if all.iter().any(|i| i.pid == 30) { 0.53 } else { 0.0 });
+        assert_eq!(top[0].exe, "AMDRSServ.exe");
     }
     #[test]
     fn a_number_that_was_used_again_is_no_parent() {
