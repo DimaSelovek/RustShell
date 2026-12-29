@@ -294,6 +294,7 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Hide Windows taskbar"), "", cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
                 l.toggle(tr("Use RustShell window switcher"), "Alt + Tab", cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
                 l.toggle(tr("Open RustShell File Explorer"), "Win + E", cfg.general.win_e, |c| c.general.win_e ^= true);
+                l.switch(tr("Default folder explorer"), tr("Open ordinary folders in RustShell; Windows desktop remains available"), st.default_explorer, Act::DefaultExplorer(!st.default_explorer));
                 l.toggle(tr("Open RustShell Task Manager"), "Ctrl + Shift + Esc", cfg.general.task_manager_key, |c| c.general.task_manager_key ^= true);
 
                 l.switch("Автозапуск", "Запуск RustShell при входе в Windows", st.autostart, Act::Autostart(!st.autostart));
@@ -341,9 +342,14 @@ fn rows(l: &mut List, p: Page) {
         }
         Page::Bar => {
             l.section(tr("Taskbar style"));
-            l.pick(tr("Taskbar style"), "", picks!(cfg.bar.classic, bar.classic; tr("Islands") => false, tr("Classic") => true));
+            l.pick(tr("Taskbar style"), "", &[
+                (tr("Islands"), !cfg.bar.classic, Rc::new(|c: &mut Config| c.bar.switch_classic(false)) as Change),
+                (tr("Classic"), cfg.bar.classic, Rc::new(|c: &mut Config| c.bar.switch_classic(true)) as Change),
+            ]);
             if cfg.bar.classic { l.note(tr("For an always visible taskbar, set auto-hide to Never. Fullscreen protection still applies.")); }
             l.section(tr("Position"));
+            l.toggle(tr("Edge blur"), tr("Fade the live background blur beneath the taskbar"), cfg.bar.edge_blur, |c| c.bar.edge_blur ^= true);
+            l.note(tr("Positions are saved separately for Islands and Classic."));
             l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             if cfg.bar.all_screens {
@@ -353,10 +359,14 @@ fn rows(l: &mut List, p: Page) {
                     picks!(cfg.bar.apps_on, bar.apps_on; tr("All") => AppsOn::Everywhere, tr("All on main") => AppsOn::MainAndOwn, tr("Only its own") => AppsOn::Own),
                 );
             }
+            l.toggle(tr("Free island placement"), tr("Move islands anywhere along the bar; positions are saved"), cfg.bar.free_position, |c| c.bar.free_position ^= true);
+            if cfg.bar.free_position {
+                l.button(tr("Reset island positions"), if cfg.bar.classic { "" } else { tr("Return to the centred row without turning off free placement") }, tr("Reset"), Act::Set(Rc::new(|c| c.bar.island_positions.clear())));
+            }
             if !cfg.bar.classic {
-                l.toggle(tr("Free island placement"), tr("Move islands anywhere along the bar; positions are saved"), cfg.bar.free_position, |c| c.bar.free_position ^= true);
-                if cfg.bar.free_position {
-                    l.button(tr("Reset island positions"), tr("Return to the centred row without turning off free placement"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.island_positions.clear())));
+                l.pick(tr("Screen edge gap"), "", picks!(cfg.bar.edge_gap, bar.edge_gap; tr("Small") => EdgeGap::Small, tr("Normal") => EdgeGap::Normal, tr("Large") => EdgeGap::Large));
+                if !cfg.bar.free_position && !cfg.bar.floating_panels {
+                    l.toggle(tr("Start above its button"), tr("Keep islands in place when opening Start"), cfg.bar.anchor_start, |c| c.bar.anchor_start ^= true);
                 }
                 l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
             }
@@ -374,7 +384,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr(if cfg.bar.classic { "Taskbar items" } else { "Islands" }));
             l.toggle(tr("Show RustShell island"), tr("Quick controls are available here even when the island is hidden"), cfg.bar.show_rustshell, |c| c.bar.show_rustshell ^= true);
             l.button(tr("RustShell controls"), "", tr("Open settings"), Act::Open(What::Settings(Page::General)));
-            if !cfg.bar.classic { l.note(tr(if cfg.bar.free_position { "Drag islands to leave gaps. Shift-drag to move the entire app group." } else { "Drag islands to reorder them. Shift-drag to move the entire app group." })); }
+            if !cfg.bar.classic || cfg.bar.free_position { l.note(tr(if cfg.bar.free_position { "Drag islands to leave gaps. Shift-drag to move the entire app group." } else { "Drag islands to reorder them. Shift-drag to move the entire app group." })); }
             l.toggle(tr("Combine CPU and memory"), tr("Each half opens its own details"), cfg.bar.meters_joined(), |c| c.bar.set_combined(!c.bar.meters_joined()));
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
@@ -390,6 +400,8 @@ fn rows(l: &mut List, p: Page) {
                 l.pick(tr("On the disk island"), "", picks!(cfg.bar.disk, bar.disk; tr("Free space") => DiskShows::Free, tr("Activity") => DiskShows::Activity));
             }
             l.section(tr("Apps"));
+            l.pick(tr("Taskbar search"), "", picks!(cfg.bar.bar_search, bar.bar_search; tr("Off") => BarSearch::Off, tr("Search icon") => BarSearch::Icon, tr("Short box") => BarSearch::Short, tr("Long box") => BarSearch::Long));
+            l.toggle(tr("Volume and brightness popup"), tr("Show the level separately from the player"), cfg.bar.level_popup, |c| c.bar.level_popup ^= true);
             l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);
             if let Some(q) = l.row(tr("App icon size"), "", 250.0) {
                 let size = cfg.bar.icon_size;

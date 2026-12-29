@@ -1,8 +1,12 @@
-# RustShell Material Expressive · 0.3.9 Preview · Windows 11 x64
+# RustShell Material Expressive · 0.4.0 Preview · Windows 11 x64
 
 <p align="center"><a href="README.md">Русский</a> | <a href="README.en.md"><strong>English</strong></a></p>
 
-**[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.3.9/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.3.9) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Build instructions](#credits-and-building)
+**[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.4.0/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.4.0) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Changelog](CHANGELOG.md) · [Build instructions](#credits-and-building)
+
+**In 0.4.0**, Classic Start follows its button when freely positioned; in Islands mode it expands from the apps group when floating panels are off. Classic and Islands save their placement independently. For the standard layout, enable “Start above its button” to keep islands in place. Right-click Start for quick tools or click the clock for a monthly calendar and daily agenda.
+
+Bar settings let you adjust the screen edge gap, enable feathered live edge blur, and choose a search icon, short box, long box or no search shortcut. Search opens empty until a query is entered. Volume and brightness have a separate popup that can appear over a full-screen window without revealing the bar. Windows may also show its own indicator.
 
 **New in 0.3.9:** click RU/EN in the status island to expand the list of available keyboard layouts and choose one. The menu preserves the active application's focus, and RustShell checks whether the input language actually changed. Win + Space remains available as a Windows shortcut.
 
@@ -74,6 +78,7 @@ On its first normal launch, RustShell hides the native Windows taskbar and enabl
 - **Win** or **Ctrl+Esc** opens Start beside the app icons. Press Win again or Esc to close it. The Start button remains available when shortcut replacement is off.
 - **Alt+Tab** switches windows. Hold Alt for thumbnails, Tab or Shift+Tab to select, and release Alt to switch. Esc cancels. A quick press switches without thumbnails.
 - **Hide Windows taskbar** controls the original taskbar's visibility. Turn it off or exit RustShell to restore the original taskbar. Windows Explorer continues running.
+- **Default folder explorer** (General → Windows) opens ordinary filesystem folders in Rust Explorer for the current user. System Explorer is retained. Keep the executable in a permanent folder and disable this setting before moving it. Turn the switch off or run `RustShell.exe --restore-explorer` to restore the previous handler; `--restore` also undoes this setting.
 
 ## Restore Windows
 
@@ -118,7 +123,7 @@ Panel configuration is stored in %LOCALAPPDATA%\RustShell\Preview. Clipboard his
 
 The shell is based on [Smooth](https://github.com/fursonek/smooth/tree/54532c464760170e32c128003fa35e560bff170e) (GPL-3.0-only) and [WinRust](https://github.com/HuhDept/WinRust/tree/6c141464bc0a1adb63ffa5019b7eaadcb4c51c10) (MIT OR Apache-2.0). The modified RustShell shell is distributed under GPL-3.0-only. Project licenses are included.
 
-Building requires Git, Rust MSVC x64 (tested with 1.101.0), Visual Studio Build Tools with C++ and Windows SDK. Run .\build.ps1 in PowerShell from the repository root. The output is RustShell-0.3.9-Expressive\RustShell.exe.
+Building requires Git, Rust MSVC x64 (tested with 1.101.0), Visual Studio Build Tools with C++ and Windows SDK. Run .\build.ps1 in PowerShell from the repository root. The output is RustShell-0.4.0-Expressive\RustShell.exe.
 
 Source trees are included in the repository. The [RustShell panel](sources/smooth/crates/shell/src) uses the [file manager](sources/WinRust/plugins/rust-explorer) and [task manager](sources/WinRust/plugins/rtaskmgr-win32) as local dependencies. The build script compiles sources from sources/. Patches in patches/ compare version 0.3.3 with upstream projects. Cargo downloads dependencies on the first build. Use -Offline to build from local sources and Cargo cache. Use -Test to run tests; some require an interactive Windows session.
 

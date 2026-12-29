@@ -41,6 +41,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), has("liquid") || has("clear"), val("wall"), val("accent").and_then(Color::parse));
         st.cfg.bar.classic = has("classic");
+        if has("search-box") { st.cfg.bar.bar_search = smooth_core::config::BarSearch::Long; }
         if has("free") {
             st.cfg.bar.free_position = true;
             st.cfg.bar.show_rustshell = false;
@@ -118,6 +119,9 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "home" => What::Home,
         "calendar" => What::Calendar,
+        "start-tools" => What::Menu(Menu::StartTools),
+        "level-popup" => What::Level,
+        "brightness-popup" => { st.brightness_level = Some(0.65); What::Level }
         "language" => What::Language,
         "month" => {
             st.month = true;
@@ -129,6 +133,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "start" => What::Start,
+        "search-empty" => {
+            st.search_only = true;
+            st.field = Some(Field::Search);
+            What::Start
+        }
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
             st.field = Some(Field::Search);

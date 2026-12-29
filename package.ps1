@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 & .\build.ps1 -Offline:$Offline
-$name = 'RustShell-0.3.9-Expressive'
+$name = 'RustShell-0.4.0-Expressive'
 $output = Join-Path $PSScriptRoot "dist/$name"
 New-Item -ItemType Directory -Force $output | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -20,7 +20,7 @@ function New-ReleaseArchive([string]$Kind, [scriptblock]$Write) {
 $checksums = @(
     New-ReleaseArchive 'source' {
         param($zip)
-        foreach ($path in @('README.md','SOURCE.md','LICENSE','.gitignore','.gitattributes','build.ps1','package.ps1','Preview.cmd','Restore-Windows.cmd','docs/panel.png','docs/appearance.png','docs/expressive-bar.png','docs/player.png','docs/start.png','docs/classic-bar.png','docs/classic-bar-light.png','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','patches/smooth.patch','patches/WinRust.patch','cfg-tools/CFG-README.txt','cfg-tools/Config-Tools.ps1','cfg-tools/Export-CFG.cmd','cfg-tools/Import-CFG.cmd','cfg-tools/RustShell.cfg')) {
+        foreach ($path in @('README.md','README.en.md','CHANGELOG.md','SOURCE.md','LICENSE','.gitignore','.gitattributes','build.ps1','package.ps1','Preview.cmd','Restore-Windows.cmd','docs/panel.png','docs/appearance.png','docs/expressive-bar.png','docs/player.png','docs/start.png','docs/classic-bar.png','docs/classic-bar-light.png','licenses/LICENSE-MIT','licenses/LICENSE-APACHE','patches/smooth.patch','patches/WinRust.patch','cfg-tools/CFG-README.txt','cfg-tools/Config-Tools.ps1','cfg-tools/Export-CFG.cmd','cfg-tools/Import-CFG.cmd','cfg-tools/RustShell.cfg')) {
             Add-ArchiveFile $zip $path "$name-source/$path"
         }
         $files = git -c core.quotepath=false ls-files -- sources

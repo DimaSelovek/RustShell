@@ -15,7 +15,7 @@ use smooth_core::layout::{drop_index, move_item};
 use smooth_core::{rect, Rect};
 use smooth_platform::{audio, clipboard, keys, util, wins};
 use std::sync::atomic::Ordering::Relaxed;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 /// What the held mouse button is doing. Screens are given by their input window.
@@ -135,7 +135,7 @@ impl App {
                         self.grab = Grab::App(key, h, false);
                         self.drag_app(n, x);
                     }
-                    (Slot::Bar(i), None) if far > ISLAND_DRAG && self.is_island(n, *slot) && !self.st.cfg.bar.classic && self.shown.panel.is_none() => {
+                    (Slot::Bar(i), None) if far > ISLAND_DRAG && self.is_island(n, *slot) && (!self.st.cfg.bar.classic || self.st.cfg.bar.free_position) && self.shown.panel.is_none() => {
                         let (i, start) = (*i, *px);
                         let place = *place;
                         self.hide_tip();
@@ -356,7 +356,8 @@ impl App {
         let Some((slot, place)) = hit else { return };
         if let Slot::Bar(i) = slot {
             if button == Button::Left && (place.is_none() || win::held(VK_SHIFT))
-                && !self.st.cfg.bar.classic && self.shown.panel.is_none() && self.is_island(n, slot) {
+                && (!self.st.cfg.bar.classic || self.st.cfg.bar.free_position && self.screens[n].island(i).is_some_and(|r| r.contains(x, y)))
+                && self.shown.panel.is_none() && self.is_island(n, slot) {
                 win::capture(Some(h));
                 self.grab = Grab::PendingIsland(i, x);
                 return;
@@ -525,6 +526,7 @@ impl App {
                 }
                 (self.st.sound.volume, self.st.sound.muted) = (v, false);
                 let _ = self.to.audio.send(audio::Cmd::Volume(v));
+                if self.st.cfg.bar.level_popup { self.volume_shown(); }
                 self.dirty |= topic::SOUND;
             }
             Slide::App(exe) => {
@@ -539,6 +541,7 @@ impl App {
                     x.level = v;
                 }
                 let _ = self.to.light.send(smooth_platform::power::Cmd::Set(*m, v));
+                self.st.show_level(*m, Some(v));
                 self.dirty |= topic::SOUND;
             }
             Slide::Seek => {
@@ -623,7 +626,7 @@ impl App {
     fn drop_island(&mut self) {
         let held = self.shown.held.take();
         self.dirty |= topic::VIEW;
-        if !self.st.cfg.bar.free_position || self.st.cfg.bar.classic { return; }
+        if !self.st.cfg.bar.free_position { return; }
         let Some((i, x, monitor)) = held else { return };
         let Some(screen) = self.screens.iter().find(|s| s.m.id == monitor) else { return };
         let mut ctx = screen.ctx;
@@ -667,7 +670,7 @@ impl App {
         self.volume_shown();
     }
     fn volume_shown(&mut self) {
-        self.st.volume_until = Some(Instant::now() + Duration::from_millis(1500));
+        self.st.show_level(self.here(), None);
         self.dirty |= topic::SOUND | topic::PILL;
     }
 

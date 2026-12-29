@@ -16,6 +16,8 @@ macro_rules! choice {
 }
 
 choice!(Edge { Bottom, Top });
+choice!(BarSearch { Off, Icon, Short, Long });
+choice!(EdgeGap { Normal, Small, Large });
 choice!(
     /// Which open apps the bar of a screen shows, when there is one on every screen. `MainAndOwn`: all of them on the
     /// main one, elsewhere those with a window there. `Own`: on each those with a window there; pins stay on the main one.
@@ -179,6 +181,21 @@ pub struct Look {
     pub album_colour: bool,
 }
 
+/// Positions are remembered separately for the island and continuous taskbar styles.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BarPlacement {
+    pub edge: Edge,
+    pub free_position: bool,
+    pub order: Vec<Island>,
+    pub island_positions: BTreeMap<Island, f32>,
+}
+impl Default for BarPlacement {
+    fn default() -> Self {
+        Self { edge: Edge::Bottom, free_position: false, order: vec![], island_positions: BTreeMap::new() }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
@@ -188,7 +205,15 @@ pub struct Bar {
     pub order: Vec<Island>,
     /// Independently positioned islands, with centres relative to the monitor width.
     pub free_position: bool,
+    pub anchor_start: bool,
+    pub edge_gap: EdgeGap,
+    /// Optional live, feathered backdrop at the screen edge.
+    pub edge_blur: bool,
+    pub bar_search: BarSearch,
+    pub level_popup: bool,
     pub island_positions: BTreeMap<Island, f32>,
+    pub islands_placement: Option<BarPlacement>,
+    pub classic_placement: Option<BarPlacement>,
     pub combine_meters: bool,
     /// Explicit ordering after a drag, independent of which apps are pinned.
     pub app_order: Vec<String>,
@@ -219,6 +244,29 @@ pub struct Bar {
 }
 
 impl Bar {
+    fn placement(&self) -> BarPlacement {
+        BarPlacement { edge: self.edge, free_position: self.free_position, order: self.order.clone(), island_positions: self.island_positions.clone() }
+    }
+
+    /// The enabled widgets stay shared; their positions and ordering do not.
+    pub fn switch_classic(&mut self, classic: bool) {
+        if self.classic == classic { return; }
+        let current = self.placement();
+        if self.classic { self.classic_placement = Some(current); }
+        else { self.islands_placement = Some(current); }
+        let target = if classic { &self.classic_placement } else { &self.islands_placement };
+        let mut next = target.clone().unwrap_or_else(|| BarPlacement { edge: self.edge, order: self.order.clone(), ..Default::default() });
+        next.order.retain(|i| self.order.contains(i));
+        for i in &self.order {
+            if !next.order.contains(i) { next.order.push(*i); }
+        }
+        self.classic = classic;
+        self.edge = next.edge;
+        self.free_position = next.free_position;
+        self.order = next.order;
+        self.island_positions = next.island_positions;
+    }
+
     pub fn toggle_tray_pin(&mut self, key: &str) {
         if self.tray_pins.iter().any(|k| k == key) {
             self.tray_pins.retain(|k| k != key);
@@ -390,7 +438,14 @@ impl Default for Bar {
             classic: false,
             combine_meters: false,
             free_position: false,
+            anchor_start: false,
+            edge_gap: EdgeGap::Normal,
+            edge_blur: false,
+            bar_search: BarSearch::Off,
+            level_popup: true,
             island_positions: BTreeMap::new(),
+            islands_placement: None,
+            classic_placement: None,
             app_order: vec![],
             edge: Edge::Bottom,
             order: vec![Memory, Cpu, RustShell, Status, Pill, Apps, Desktop],
@@ -491,6 +546,13 @@ impl Config {
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
         };
+        // Older versions ignored free placement in Classic, so those saved positions
+        // belong to Islands even when Classic happened to be active on upgrade.
+        if c.bar.classic && c.bar.classic_placement.is_none() && c.bar.islands_placement.is_none() {
+            c.bar.islands_placement = Some(c.bar.placement());
+            c.bar.free_position = false;
+            c.bar.island_positions.clear();
+        }
         c.repair();
         c
     }
@@ -500,6 +562,12 @@ impl Config {
         self.bar.order.retain(|i| (*i != Island::Desktop || desktop) && seen.insert(*i));
         self.bar.island_positions.retain(|_, v| v.is_finite());
         for v in self.bar.island_positions.values_mut() { *v = v.clamp(0.0, 1.0); }
+        for p in [&mut self.bar.islands_placement, &mut self.bar.classic_placement].into_iter().flatten() {
+            p.island_positions.retain(|_, v| v.is_finite());
+            for v in p.island_positions.values_mut() { *v = v.clamp(0.0, 1.0); }
+            let mut seen = std::collections::HashSet::new();
+            p.order.retain(|i| seen.insert(*i));
+        }
         if !matches!(self.general.sleep_seconds, 10 | 30 | 120) { self.general.sleep_seconds = 30; }
         for (must, at) in [(Island::RustShell, usize::MAX), (Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
@@ -599,11 +667,47 @@ mod tests {
         let mut cfg = Config::parse("[bar]\nmagnify = true\nfloating_panels = false");
         assert!(!cfg.bar.classic);
         let before = cfg.bar.clone();
-        cfg.bar.classic = true;
+        cfg.bar.switch_classic(true);
         let mut saved = Config::parse(&toml::to_string(&cfg).unwrap());
         assert!(saved.bar.classic);
-        saved.bar.classic = false;
-        assert_eq!(saved.bar, before);
+        saved.bar.switch_classic(false);
+        assert_eq!(saved.bar.placement(), before.placement());
+        assert_eq!(saved.bar.floating_panels, before.floating_panels);
+        assert_eq!(saved.bar.magnify, before.magnify);
+    }
+    #[test]
+    fn each_style_restores_its_own_positions_across_restart() {
+        let mut c = Config::default();
+        c.bar.free_position = true;
+        c.bar.edge = Edge::Top;
+        c.bar.island_positions.insert(Island::Apps, 0.25);
+        c.bar.order.rotate_left(2);
+        let islands = c.bar.placement();
+        c.bar.switch_classic(true);
+        assert!(!c.bar.free_position);
+        c.bar.free_position = true;
+        c.bar.edge = Edge::Bottom;
+        c.bar.island_positions.insert(Island::Apps, 0.65);
+        c.bar.order.rotate_right(1);
+        let classic = c.bar.placement();
+        let mut c = Config::parse(&toml::to_string_pretty(&c).unwrap());
+        assert_eq!(c.bar.placement(), classic);
+        c.bar.switch_classic(false);
+        assert_eq!(c.bar.placement(), islands);
+        c.bar.switch_classic(true);
+        assert_eq!(c.bar.placement(), classic);
+        c.bar.switch_classic(false);
+        c.bar.free_position = false;
+        c.bar.switch_classic(true);
+        assert!(c.bar.free_position);
+    }
+    #[test]
+    fn legacy_classic_does_not_consume_the_saved_island_positions() {
+        let mut c = Config::parse("[bar]\nclassic = true\nfree_position = true\n[bar.island_positions]\napps = 0.25");
+        assert!(c.bar.classic && !c.bar.free_position);
+        c.bar.switch_classic(false);
+        assert!(c.bar.free_position);
+        assert_eq!(c.bar.island_positions[&Island::Apps], 0.25);
     }
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {

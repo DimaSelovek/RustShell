@@ -252,6 +252,7 @@ impl App {
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
+        st.default_explorer = crate::install::default_explorer();
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
             media: media::start(link.post(Msg::Track), link.post(Msg::Players)),
@@ -756,6 +757,7 @@ impl App {
                 self.visible = on;
                 self.dirty |= topic::CLOCK;
             }
+            Ev::Brightness => { let _ = self.to.light.send(power::Cmd::Refresh); }
             Ev::Power => self.power(),
             Ev::Explorer => {
                 // A new taskbar knows nothing about the old one, nor about our strips.
@@ -908,7 +910,15 @@ impl App {
             Msg::Sound(s) => {
                 // While a slider is being dragged it knows better.
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
+                let ready = std::mem::replace(&mut st.sound_ready, true);
                 if !mine && st.sound != s {
+                    let changed = (st.sound.volume - s.volume).abs() >= 0.005 || st.sound.muted != s.muted;
+                    if ready && changed && st.sound.device == s.device && st.cfg.bar.level_popup {
+                        let (x, y) = util::cursor();
+                        let target = util::monitor_at(x, y);
+                        let monitor = if self.screens.iter().any(|o| o.m.id == target) { target } else { st.main };
+                        st.show_level(monitor, None);
+                    }
                     st.sound = s;
                     self.dirty |= topic::SOUND;
                 }
@@ -921,6 +931,11 @@ impl App {
             }
             Msg::Screens(v) => {
                 if !matches!(&self.grab, crate::input::Grab::Slide(Slide::Brightness(_), ..)) {
+                    if let Some(changed) = v.iter().find(|new| st.screens.iter().any(|old| {
+                        old.monitor == new.monitor && (old.level - new.level).abs() >= 0.01
+                    })) {
+                        st.show_level(changed.monitor, Some(changed.level));
+                    }
                     st.screens = v;
                     self.dirty |= topic::SOUND;
                 }
@@ -1453,7 +1468,7 @@ impl App {
                 away,
                 revealed: self.revealed == Some(id),
                 used: panel == Some(false) && !shot || panel.is_none() && menu,
-                middle: panel == Some(true) || cargo || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
+                middle: self.st.level_visible(id) || panel == Some(true) || cargo || self.shown.picker.as_ref().is_some_and(|p| p.monitor == id),
                 news: pointed || shot || self.news(full),
             });
             if s.side != side {
@@ -1473,7 +1488,7 @@ impl App {
         // A code is offered for longer than anyone wants the pill in the way.
         let code = st.code.as_ref().is_some_and(|c| c.until > now && (c.copied || c.until - now + secs > CODE));
         let shot = st.shot.is_some_and(|s| s.until > now);
-        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
+        (!st.cfg.bar.level_popup && st.volume_until.is_some_and(|t| t > now)) || !full && (shot || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
     }
     /// Where the pointer is on the desktop. Automatic checks only pretend to have one.
     pub fn pointer(&self) -> (i32, i32) {
@@ -1619,6 +1634,7 @@ impl App {
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {
+                self.st.search_only = false;
                 self.st.scope = SearchScope::All;
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 (self.st.results, self.st.selected) = (vec![], 0);
@@ -1671,6 +1687,7 @@ impl App {
                     self.st.drafts.insert(f, TextBox::new(t));
                 }
                 self.st.autostart = crate::install::autostart();
+                self.st.default_explorer = crate::install::default_explorer();
                 self.st.claude_ready = crate::install::claude_ready();
             }
             _ => {}
@@ -2163,6 +2180,7 @@ impl App {
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
         }
+        if was.bar.edge_gap != now.bar.edge_gap { self.reserve(); }
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size {
             self.after(Tick::Restyle, 0);
         }
@@ -2245,6 +2263,15 @@ fn expressive_bar_round_trip() -> Result<()> {
     })? };
     unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
     let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 })?;
+    // Rebuilding a screen queries the real desktop. Model a visible bar for
+    // clicks regardless of whether a maximised window currently covers it.
+    let show_bar = |app: &mut App| {
+        app.covered.clear();
+        app.reached.clear();
+        app.revealed = None;
+        app.aside();
+        app.refresh(topic::ALL);
+    };
     a.set(|c| {
         c.look.design = smooth_core::config::Design::Material;
         c.look.material_blur = smooth_core::config::MaterialBlur::Light;
@@ -2254,7 +2281,20 @@ fn expressive_bar_round_trip() -> Result<()> {
         c.bar.magnify = false;
     });
     a.restyle();
-    a.refresh(topic::ALL);
+    show_bar(&mut a);
+    // Native host-backdrop and gradient-mask creation, live toggle and fullscreen cleanup.
+    if a.st.look.transparency && smooth_platform::util::win11() {
+        a.set(|c| c.bar.edge_blur = true);
+        show_bar(&mut a);
+        assert!(a.screens[0].edge_blur_visible());
+        a.screens[0].keep_off(&a.st, true);
+        assert!(!a.screens[0].edge_blur_visible());
+        a.screens[0].keep_off(&a.st, false);
+        assert!(a.screens[0].edge_blur_visible());
+        a.set(|c| c.bar.edge_blur = false);
+        show_bar(&mut a);
+        assert!(!a.screens[0].edge_blur_visible());
+    }
     let slot = Slot::Bar(Island::Apps);
     let h = a.screens[0].input;
     let k = a.screens[0].scale;
@@ -2279,9 +2319,103 @@ fn expressive_bar_round_trip() -> Result<()> {
     a.refresh(topic::ALL);
     a.input(Ev::Release(h, win::Button::Left, end, y));
     assert_eq!(a.st.cfg.bar.order[0], Island::Apps);
-    for (classic, floating) in [(false, false), (false, true), (true, false)] {
-        a.set(|c| { c.bar.classic = classic; c.bar.floating_panels = floating; });
+    // Reproduce a left-aligned dock on both edges, including search and a Win-key open.
+    for edge in [Edge::Bottom, Edge::Top] {
+        a.set(|c| {
+            c.bar.free_position = true;
+            c.bar.island_positions.insert(Island::Apps, 0.0);
+            c.bar.edge = edge;
+            c.bar.bar_search = smooth_core::config::BarSearch::Icon;
+        });
+        show_bar(&mut a);
+        let before: Vec<_> = a.screens[0].bar.iter().map(|(i, s)| (*i, s.rect)).collect();
+        let screen = &a.screens[0];
+        let dock = screen.surface(slot).unwrap();
+        let search = dock.page.out.spots.iter().find(|p| matches!(p.act, Act::OpenSearch)).unwrap();
+        assert_eq!(search.pic.as_deref(), Some("bar:search"));
+        let h = screen.input;
+        let x = px(dock.rect.x + search.r.cx());
+        let y = px(dock.rect.y + search.r.cy());
+        let anchor = dock.rect;
+        let saved_positions = a.st.cfg.bar.island_positions.clone();
+        for keyboard in [true, false] {
+            if keyboard {
+                a.key(keys::Key::Win);
+            } else {
+                a.input(Ev::Press(h, win::Button::Left, x, y));
+                a.input(Ev::Release(h, win::Button::Left, x, y));
+            }
+            a.refresh(topic::ALL);
+            assert_eq!(a.panel(), Some(&What::Start), "edge={edge:?}, keyboard={keyboard}, hit={:?}, side={:?}", a.screens[0].hit(&a.st, x as f32 / k, y as f32 / k), a.screens[0].side);
+            let pop = a.screens[0].surface(slot).expect("free Start must grow from Apps");
+            assert_eq!(pop.what, What::Start);
+            assert!(a.screens[0].surface(Slot::Pop).is_none());
+            assert_eq!(a.st.field, Some(Field::Search));
+            assert_eq!(a.st.search_only, !keyboard);
+            assert!(a.st.draft(Field::Search).is_empty());
+            if !keyboard { assert!(pop.page.out.body.is_none()); }
+            assert!(pop.rect.x <= anchor.cx());
+            assert!(if edge == Edge::Bottom { (pop.rect.bottom() - anchor.bottom()).abs() < 0.1 } else { (pop.rect.y - anchor.y).abs() < 0.1 });
+            assert!(pop.rect.h > anchor.h);
+            assert_eq!(a.st.cfg.bar.island_positions, saved_positions);
+            a.close(false);
+            a.refresh(topic::ALL);
+            let after: Vec<_> = a.screens[0].bar.iter().map(|(i, s)| (*i, s.rect)).collect();
+            assert_eq!(before, after);
+        }
+    }
+    a.set(|c| {
+        c.bar.free_position = false;
+        c.bar.bar_search = smooth_core::config::BarSearch::Off;
+        c.bar.edge = Edge::Bottom;
+        c.bar.anchor_start = true;
+    });
+    let monitor = a.screens[0].m.id;
+    a.open(What::Start, Some(monitor), None);
+    a.refresh(topic::ALL);
+    assert_eq!(a.screens[0].surface(Slot::Pop).unwrap().what, What::Start);
+    a.close(false);
+    a.set(|c| c.bar.anchor_start = false);
+    a.refresh(topic::ALL);
+    // Calendar and AI limits must reuse the island surface, not a detached popup.
+    a.set(|c| { c.bar.classic = false; c.bar.floating_panels = false; c.bar.order = vec![Island::Apps, Island::Ai, Island::Status]; });
+    show_bar(&mut a);
+    for (what, owner) in [(What::Calendar, Island::Status), (What::Widget(Island::Ai), Island::Ai)] {
+        let old = a.screens[0].island(owner).unwrap();
+        a.open(what.clone(), Some(monitor), None);
         a.refresh(topic::ALL);
+        let surface = a.screens[0].surface(Slot::Bar(owner)).unwrap();
+        assert_eq!(surface.what, what);
+        assert!(surface.rect.h > old.h);
+        assert!(a.screens[0].surface(Slot::Pop).is_none());
+        a.close(false);
+        a.refresh(topic::ALL);
+        assert_eq!(a.screens[0].surface(Slot::Bar(owner)).unwrap().what, What::Island(owner));
+    }
+    a.set(|c| c.bar.order = vec![Island::Cpu, Island::Apps, Island::Pill, Island::Memory, Island::Status]);
+    show_bar(&mut a);
+    // Exercise the overlay without changing the user's audio or brightness.
+    a.revealed = None;
+    a.covered = vec![monitor];
+    for value in [None, Some(0.65)] {
+        a.st.show_level(monitor, value);
+        a.aside();
+        a.refresh(topic::ALL);
+        assert!(a.screens[0].has_level_popup());
+        assert_eq!(a.screens[0].side, Side::Panel);
+        assert!(!a.st.level_visible(monitor + 1));
+        assert_ne!(a.st.pill(), Pill::Volume);
+    }
+    a.st.volume_until = Some(Instant::now());
+    a.aside();
+    a.refresh(topic::ALL);
+    assert!(!a.screens[0].has_level_popup());
+    assert_eq!(a.screens[0].side, Side::Gone);
+    a.covered.clear();
+    a.aside();
+    for (classic, floating) in [(false, false), (false, true), (true, false)] {
+        a.set(|c| { c.bar.classic = classic; c.bar.floating_panels = floating; c.bar.bar_search = smooth_core::config::BarSearch::Icon; });
+        show_bar(&mut a);
         // Changing the classic layout recreates the native input window.
         let h = a.screens[0].input;
         let bar = a.screens[0].surface(slot).unwrap();
@@ -2295,6 +2429,7 @@ fn expressive_bar_round_trip() -> Result<()> {
         let target = if classic || floating { Slot::Pop } else { slot };
         let open = a.screens[0].surface(target).expect("Start surface");
         assert_eq!(open.what, What::Start);
+        if classic || floating { assert!((open.rect.cx() - a.screens[0].ctx.w * 0.5).abs() < 0.01); }
         assert!(open.rect.h > height);
         let now = Instant::now();
         let current = open.glass.shape(now).rect.h;
@@ -2309,7 +2444,55 @@ fn expressive_bar_round_trip() -> Result<()> {
         a.refresh(topic::ALL);
         assert_eq!(a.screens[0].surface(slot).unwrap().what, What::Island(Island::Apps));
         assert_eq!(a.screens[0].island(Island::Apps).unwrap().h, height);
+        if classic || floating {
+            let bar = a.screens[0].surface(slot).unwrap();
+            let button = bar.page.out.spots.iter().find(|s| matches!(s.act, Act::OpenSearch)).unwrap();
+            let (x, y) = (px(bar.rect.x + button.r.cx()), px(bar.rect.y + button.r.cy()));
+            a.input(Ev::Press(h, win::Button::Left, x, y));
+            a.input(Ev::Release(h, win::Button::Left, x, y));
+            a.refresh(topic::ALL);
+            let search = a.screens[0].surface(Slot::Pop).unwrap();
+            assert!(a.st.search_only && search.page.out.body.is_none());
+            assert!((search.rect.cx() - a.screens[0].ctx.w * 0.5).abs() < 0.01);
+            a.close(false);
+            a.refresh(topic::ALL);
+        }
     }
+    // A real drag in Classic uses its own saved positions; switching back restores Islands.
+    a.set(|c| { c.bar.classic = false; c.bar.free_position = true; c.bar.island_positions.insert(Island::Cpu, 0.2); });
+    let island_positions = a.st.cfg.bar.island_positions.clone();
+    a.set(|c| { c.bar.switch_classic(true); c.bar.free_position = true; c.bar.island_positions.clear(); });
+    show_bar(&mut a);
+    let screen = &a.screens[0];
+    let h = screen.input;
+    let cpu = screen.island(Island::Cpu).unwrap();
+    let (x, y) = (px(cpu.cx() - 12.0), px(cpu.cy()));
+    let end = px(screen.ctx.w * 0.7);
+    a.input(Ev::Press(h, win::Button::Left, x, y));
+    a.input(Ev::Move(h, end, y));
+    a.refresh(topic::ALL);
+    a.input(Ev::Release(h, win::Button::Left, end, y));
+    assert!(a.st.cfg.bar.island_positions.contains_key(&Island::Cpu));
+    let classic_positions = a.st.cfg.bar.island_positions.clone();
+    a.set(|c| c.bar.switch_classic(false));
+    assert_eq!(a.st.cfg.bar.island_positions, island_positions);
+    a.set(|c| c.bar.switch_classic(true));
+    assert_eq!(a.st.cfg.bar.island_positions, classic_positions);
+    // Classic with a manually left-aligned Apps group opens its Start near that
+    // button instead of snapping to the centre of the monitor.
+    a.set(|c| { c.bar.island_positions.clear(); c.bar.island_positions.insert(Island::Apps, 0.05); c.bar.bar_search = smooth_core::config::BarSearch::Icon; });
+    show_bar(&mut a);
+    let monitor = a.screens[0].m.id;
+    a.open(What::Start, Some(monitor), None);
+    a.refresh(topic::ALL);
+    let open = a.screens[0].surface(Slot::Pop).unwrap();
+    let bar = a.screens[0].surface(Slot::Bar(Island::Apps)).unwrap();
+    let button = bar.page.out.spots.iter().find(|p| matches!(p.act, Act::Toggle(What::Start))).unwrap();
+    let expected = crate::layout::popover(&a.st, a.screens[0].ctx, button.r.offset(bar.rect.x, bar.rect.y), (open.rect.w, open.rect.h));
+    assert!((open.rect.x - expected.x).abs() < 0.01);
+    assert!(open.rect.cx() < a.screens[0].ctx.w * 0.5);
+    a.close(false);
+    a.refresh(topic::ALL);
     Ok(())
 }
 

@@ -32,12 +32,12 @@ if ($Test) {
     Invoke-Checked cargo (@('test')+$flags+$sm+@('--workspace','--no-fail-fast'))
     Invoke-Checked cargo (@('test')+$flags+$wr+@('--','--test-threads=1'))
 }
-$dest = "$PSScriptRoot\RustShell-0.3.9-Expressive"
+$dest = "$PSScriptRoot\RustShell-0.4.0-Expressive"
 New-Item -ItemType Directory -Force "$dest\licenses" | Out-Null
 Copy-Item sources\smooth\target\release\RustShell.exe "$dest\RustShell.exe"
 Copy-Item sources\WinRust\LICENSE-MIT,sources\WinRust\LICENSE-APACHE "$dest\licenses"
 Copy-Item sources\smooth\LICENSE "$dest\licenses\GPL-3.0.txt"
-Copy-Item README.md,SOURCE.md $dest
+Copy-Item README.md,README.en.md,CHANGELOG.md,SOURCE.md $dest
 if (Test-Path docs/panel.png) {
     New-Item -ItemType Directory -Force "$dest\docs" | Out-Null
     Copy-Item docs/panel.png,docs/appearance.png,docs/expressive-bar.png,docs/player.png,docs/start.png,docs/classic-bar.png,docs/classic-bar-light.png "$dest\docs"

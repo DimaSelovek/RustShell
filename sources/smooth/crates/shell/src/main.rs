@@ -32,7 +32,9 @@ const HELP: &str = "RustShell [option]
   (nothing)     apply the saved Start, taskbar and Alt+Tab choices
   --files [path] open the file manager
   --tasks       open the task manager
-  --restore     close RustShell and restore the Windows taskbar
+  --restore     close RustShell and restore Windows taskbar and folder handler
+  --default-explorer register RustShell for opening ordinary folders
+  --restore-explorer restore previous folder handler, without closing RustShell
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
   --version";
@@ -106,7 +108,7 @@ fn main() {
     }
     let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
     let first = arg(0);
-    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
+    if !matches!(first, "" | "--try" | "--quit" | "--restore" | "--guard" | "--watch" | "--handover" | "--default-explorer" | "--restore-explorer" | taskbar::PLACE | "--render" | "--version" | "--help" | "-h" | "/?") {
         std::process::exit(2);
     }
     if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
@@ -133,6 +135,8 @@ fn main() {
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
+        "--default-explorer" => end(install::set_default_explorer(true)),
+        "--restore-explorer" => end(install::set_default_explorer(false)),
         "--quit" | "--restore" => {
             // Come back only when it is gone, so that whatever follows can start a new one.
             if let Some(pid) = win::call(win::Call::Quit) {
@@ -142,6 +146,7 @@ fn main() {
             }
             if first == "--restore" {
                 taskbar::restore();
+                end(install::set_default_explorer(false));
                 end(install::set_autostart(false));
                 if taskbar::hidden() || win::there() { std::process::exit(1); }
             }

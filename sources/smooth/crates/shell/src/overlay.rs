@@ -21,6 +21,8 @@ use windows::core::*;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::*;
+use windows::Graphics::Effects::IGraphicsEffectSource;
+use windows_numerics::{Vector2, Vector3};
 
 /// Something open on a screen.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +48,8 @@ pub struct Cargo {
 
 /// Which island a panel grows out of, if it does.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
-    if st.cfg.bar.classic || st.cfg.bar.floating_panels {
+    if st.cfg.bar.classic || st.cfg.bar.floating_panels
+        || (*w == What::Start && !st.cfg.bar.free_position && st.cfg.bar.anchor_start) {
         None
     } else if *w == What::Widget(Island::Memory) && st.cfg.bar.meters_joined() {
         Some(Island::Cpu)
@@ -61,7 +64,7 @@ pub fn panel_owner(w: &What) -> Option<Island> {
         What::Start => Some(Island::Apps),
         What::Home | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
         What::Quick(_) | What::Weather | What::Calendar | What::Language => Some(Island::Status),
-        What::Widget(i @ (Island::Cpu | Island::Memory)) => Some(*i),
+        What::Widget(i @ (Island::Cpu | Island::Memory | Island::Ai)) => Some(*i),
         _ => None,
     }
 }
@@ -145,6 +148,8 @@ pub struct Overlay {
     panels: ContainerVisual,
     classic_bg: smooth_compose::Glass,
     classic_on: bool,
+    /// Created only on demand; behind all taskbar visuals, never in the input mask.
+    edge_blur: Option<(SpriteVisual, CompositionLinearGradientBrush, Option<(Edge, Rect)>)>,
     touch: Touch,
     style: GlassStyle,
     wall: Option<Layer>,
@@ -159,6 +164,7 @@ pub struct Overlay {
     sheet: Option<Surface>,
     menu: Option<Surface>,
     tip: Option<Surface>,
+    level: Option<Surface>,
     /// The picture under the pointer, and the outline and the shade of the place the window goes to.
     cargo: Option<Surface>,
     target: Option<[Frame; 2]>,
@@ -217,6 +223,7 @@ impl Overlay {
             panels,
             classic_bg,
             classic_on: false,
+            edge_blur: None,
             touch,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
             wall: None,
@@ -230,6 +237,7 @@ impl Overlay {
             sheet: None,
             menu: None,
             tip: None,
+            level: None,
             cargo: None,
             target: None,
             leaving: vec![],
@@ -284,7 +292,7 @@ impl Overlay {
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
         if st.cfg.bar.classic { self.classic_bg.style(&self.style, &st.pal)?; }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
-        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
+        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.level, &mut self.cargo].into_iter().flatten()) {
             s.redo(&cx, &self.style)?;
         }
         self.target = None;
@@ -302,7 +310,7 @@ impl Overlay {
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, ((if st.cfg.bar.classic { layout::CLASSIC_H } else { layout::STRIP + 4.0 - layout::MARGIN }) * self.scale).round() as i32);
+        let (m, h) = (&self.m, ((if st.cfg.bar.classic { layout::CLASSIC_H } else { layout::strip(st) + 4.0 - layout::MARGIN }) * self.scale).round() as i32);
         match st.cfg.bar.edge {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
@@ -315,6 +323,8 @@ impl Overlay {
     /// Bring everything on this screen in line with the state.
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
         self.classic_background(st, motion)?;
+        // A missing backdrop effect must never break the taskbar.
+        let _ = self.update_edge_blur(st);
         let sh = self.gfx.shared.clone();
         let mine = |p: &Option<Panel>| p.clone().filter(|p| p.monitor == self.m.id);
         let (panel, menu, tip) = (mine(&shown.panel), mine(&shown.menu), mine(&shown.picker).or_else(|| mine(&shown.tip)));
@@ -322,7 +332,9 @@ impl Overlay {
         let mut places = layout::islands(st, &sh, &mut self.ctx, grown.filter(|g| g.0 != Island::Apps));
         let mut separate_start = false;
         if let Some((Island::Apps, size)) = grown {
-            if !layout::spread_start(st, self.ctx, &mut places, size) {
+            let fit = if st.cfg.bar.free_position { layout::expand_free_start(st, self.ctx, &mut places, size) }
+                else { layout::spread_start(st, self.ctx, &mut places, size) };
+            if !fit {
                 grown = None;
                 separate_start = true;
             }
@@ -348,7 +360,7 @@ impl Overlay {
             }
         }
         if let Some((i, x, _)) = shown.held.filter(|h| h.2 == self.m.id) {
-            if st.cfg.bar.free_position && !st.cfg.bar.classic {
+            if st.cfg.bar.free_position {
                 layout::free_places(st, self.ctx, &mut places, Some((i, x)));
             } else if let Some(p) = places.iter_mut().find(|p| p.0 == i) {
                 p.1.x = x - p.1.w / 2.0;
@@ -427,25 +439,38 @@ impl Overlay {
         if let Some(p) = panel.as_mut().filter(|p| matches!(p.what, What::Start | What::Calendar | What::Language)) {
             let owner = if matches!(p.what, What::Calendar | What::Language) { Island::Status } else { Island::Apps };
             if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == owner) {
-                if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(&b.act, Act::Toggle(w) if w == &p.what)) {
+                if let Some(button) = bar.page.out.spots.iter().find(|b| {
+                    if p.what == What::Start && st.search_only { matches!(b.act, Act::OpenSearch) }
+                    else { matches!(&b.act, Act::Toggle(w) if w == &p.what) }
+                }) {
                     p.from = button.r.offset(bar.rect.x, bar.rect.y);
                 }
             }
         }
+        // A transient, non-interactive surface. It never joins the island row or input mask.
+        let level = st.level_visible(self.m.id).then(|| Panel {
+            what: What::Level, monitor: self.m.id, from: rect(self.ctx.w / 2.0, 0.0, 0.0, 0.0)
+        });
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
             match &p.what {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
+                What::Menu(Menu::StartTools) => layout::popover(st, cx.ctx, p.from, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
-                What::Start if separate_start => layout::popover(st, cx.ctx, rect(cx.ctx.w * 0.5, 0.0, 0.0, 0.0), s),
+                What::Start => layout::start_popover(st, cx.ctx, p.from, s, separate_start),
+                What::Level => {
+                    let inset = if self.side == Side::Here { layout::strip(st) + 16.0 } else { 28.0 };
+                    let y = if bottom { cx.ctx.h - inset - s.1 } else { inset };
+                    rect((cx.ctx.w - s.0) / 2.0, y, s.0, s.1)
+                }
                 What::Calendar => layout::popover(st, cx.ctx, p.from, s),
                 w if panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
         };
-        let slots = [(&mut self.pop, floating(&panel, false), edge), (&mut self.sheet, floating(&panel, true), (0.5, 0.5)), (&mut self.menu, menu, (0.0, 0.0)), (&mut self.tip, tip, edge)];
+        let slots = [(&mut self.pop, floating(&panel, false), edge), (&mut self.sheet, floating(&panel, true), (0.5, 0.5)), (&mut self.menu, menu, (0.0, 0.0)), (&mut self.tip, tip, edge), (&mut self.level, level, edge)];
         for (slot, want, anchor) in slots {
             match (slot.as_mut(), want) {
                 (Some(s), Some(p)) => {
@@ -485,7 +510,9 @@ impl Overlay {
                     let s = slot.take().unwrap();
                     if s.what == What::Start && motion.retreat().is_some() {
                         if let Some((_, bar)) = self.bar.iter().find(|(i, _)| *i == Island::Apps) {
-                            if let Some(button) = bar.page.out.spots.iter().find(|b| matches!(b.act, Act::Toggle(What::Start))) {
+                            if let Some(button) = bar.page.out.spots.iter().find(|b| {
+                                if st.search_only { matches!(b.act, Act::OpenSearch) } else { matches!(b.act, Act::Toggle(What::Start)) }
+                            }) {
                                 let rect = px(button.r.offset(bar.rect.x, bar.rect.y), self.scale);
                                 s.glass.move_to(smooth_compose::Shape { rect, radius: rect.h * 0.5 }, motion.retreat())?;
                             }
@@ -610,6 +637,64 @@ impl Overlay {
         Ok(())
     }
 
+    /// Feather the actual host backdrop towards the inside of the screen.
+    /// No snapshot of the wallpaper, no polling, and no new input region.
+    fn update_edge_blur(&mut self, st: &State) -> Result<()> {
+        let enabled = st.cfg.bar.edge_blur && st.look.transparency && smooth_platform::util::win11();
+        if !enabled {
+            if let Some((visual, _, _)) = self.edge_blur.take() {
+                self.bars.Children()?.Remove(&visual)?;
+            }
+            return Ok(());
+        }
+        let visible = self.side == Side::Here && !self.kept_off;
+        if !visible {
+            if let Some((visual, _, _)) = &self.edge_blur {
+                visual.SetIsVisible(false)?;
+            }
+            return Ok(());
+        }
+        let c = &self.gfx.compositor;
+        if self.edge_blur.is_none() {
+            let source = CompositionEffectSourceParameter::Create(h!("edge_backdrop"))?;
+            let blur = smooth_compose::effect::Effect::blur(source.cast::<IGraphicsEffectSource>()?, 10.0 * self.scale);
+            let effect = c.CreateEffectFactory(&blur)?.CreateBrush()?;
+            effect.SetSourceParameter(h!("edge_backdrop"), &c.CreateHostBackdropBrush()?)?;
+            let gradient = c.CreateLinearGradientBrush()?;
+            gradient.SetMappingMode(CompositionMappingMode::Relative)?;
+            for (offset, opacity) in [(0.0, 0.0), (0.18, 0.04), (0.42, 0.23), (0.70, 0.72), (1.0, 1.0)] {
+                let col = windows::UI::Color { A: (opacity * 255.0_f32).round() as u8, R: 255, G: 255, B: 255 };
+                gradient.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(offset, col)?)?;
+            }
+            let mask = c.CreateMaskBrush()?;
+            mask.SetSource(&effect)?;
+            mask.SetMask(&gradient)?;
+            let visual = c.CreateSpriteVisual()?;
+            visual.SetIsVisible(false)?;
+            visual.SetBrush(&mask)?;
+            self.bars.Children()?.InsertAtBottom(&visual)?;
+            self.edge_blur = Some((visual, gradient, None));
+        }
+        let (visual, gradient, last) = self.edge_blur.as_mut().unwrap();
+        let edge = st.cfg.bar.edge;
+        let r = px(layout::edge_blur_rect(st, self.ctx), self.scale);
+        if *last != Some((edge, r)) {
+            let (start, end) = if edge == Edge::Bottom { (0.0, 1.0) } else { (1.0, 0.0) };
+            gradient.SetStartPoint(Vector2 { X: 0.0, Y: start })?;
+            gradient.SetEndPoint(Vector2 { X: 0.0, Y: end })?;
+            visual.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+            visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
+            *last = Some((edge, r));
+        }
+        visual.SetIsVisible(true)?;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn edge_blur_visible(&self) -> bool {
+        self.edge_blur.as_ref().is_some_and(|(v, _, _)| v.IsVisible().unwrap_or(false))
+    }
+
     /// Take clicks exactly where there is glass.
     fn mask(&mut self, st: &State) {
         let k = self.scale;
@@ -663,7 +748,7 @@ impl Overlay {
                 }
             }
         }
-        for s in [&mut self.tip, &mut self.cargo].into_iter().flatten() {
+        for s in [&mut self.tip, &mut self.level, &mut self.cargo].into_iter().flatten() {
             s.swapped = false;
         }
         out
@@ -704,6 +789,9 @@ impl Overlay {
         let f = self.surface(s)?;
         Some((f.page.spot(p)?, f.page.place(p)?.offset(f.rect.x, f.rect.y)))
     }
+    #[cfg(test)]
+    pub fn has_level_popup(&self) -> bool { self.level.is_some() }
+
     pub fn island(&self, i: Island) -> Option<Rect> {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)
     }
@@ -788,6 +876,7 @@ impl Overlay {
             self.wake();
         }
         let _ = self.classic_background(st, motion);
+        let _ = self.update_edge_blur(st);
         self.mask(st);
     }
     fn wake(&mut self) {
@@ -799,6 +888,7 @@ impl Overlay {
     /// Leave the edge to what is full screen: neither the pointer nor clicks end up with us there.
     pub fn keep_off(&mut self, st: &State, on: bool) {
         if std::mem::replace(&mut self.kept_off, on) != on {
+            let _ = self.update_edge_blur(st);
             self.mask(st);
         }
     }
@@ -900,7 +990,7 @@ impl Overlay {
                 next = Some(next.map_or(t, |n| n.min(t)));
             }
         };
-        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
+        for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.tip, &mut self.level, &mut self.cargo].into_iter().flatten()) {
             soon(s.tick(now));
         }
         self.leaving.retain_mut(|(s, c)| {
@@ -975,7 +1065,12 @@ mod tests {
             for what in [What::Home, What::Clips, What::Code, What::Shot, What::Update] {
                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Pill));
             }
-            for what in [What::Quick(Quick::Main), What::Weather, What::Calendar, What::Language] {
+            assert_eq!(grows_from(&st, &What::Calendar), (!floating).then_some(Island::Status));
+            assert_eq!(grows_from(&st, &What::Widget(Island::Ai)), (!floating).then_some(Island::Ai));
+            st.cfg.bar.free_position = true;
+            assert_eq!(grows_from(&st, &What::Start), (!floating).then_some(Island::Apps));
+            st.cfg.bar.free_position = false;
+            for what in [What::Quick(Quick::Main), What::Weather, What::Language] {
                 assert_eq!(grows_from(&st, &what), (!floating).then_some(Island::Status));
             }
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);

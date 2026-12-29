@@ -138,6 +138,7 @@ pub enum Drawn {
     /// Name to take a letter from while there is no icon.
     Letter(String),
     Dot(Color),
+    Glyph(char, Color),
     Transport { playing: bool, compact: bool },
 
     /// The mark of Start.
@@ -149,6 +150,7 @@ impl PartialEq for Drawn {
             (Drawn::Icon(a, x), Drawn::Icon(b, y)) => Rc::ptr_eq(a, b) && x == y,
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
+            (Drawn::Glyph(a, x), Drawn::Glyph(b, y)) => a == b && x == y,
             (Drawn::Transport { playing: a, compact: b }, Drawn::Transport { playing: c, compact: d }) => (a, b) == (c, d),
 
             (Drawn::Mark, Drawn::Mark) => true,
@@ -456,6 +458,7 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
+        Drawn::Glyph(glyph, color) => p.icon(*glyph, r, r.h, *color),
         Drawn::Transport { playing, compact } => {
             let ink = crate::views::expressive::ink();
             let color = if *compact {

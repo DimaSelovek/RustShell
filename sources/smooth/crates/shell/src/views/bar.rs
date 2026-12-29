@@ -254,6 +254,23 @@ pub fn net_glyph(st: &State) -> char {
         g::ETHERNET
     }
 }
+pub fn level_popup(ui: &mut Ui) {
+    let (st, c) = (ui.st, ui.c);
+    let (icon, value) = match st.brightness_level {
+        Some(v) => (g::SUN, v),
+        None => (volume_glyph(st), if st.sound.muted { 0.0 } else { st.sound.volume }),
+    };
+    let mut a = ui.p.area().inset(16.0, 0.0);
+    ui.p.icon(icon, a.cut_left(20.0), 17.0, c.text);
+    ui.right(&percent(value), a.cut_right(48.0), 13.0, 600, c.text);
+    a.cut_left(12.0);
+    let track = a.center(a.w, if c.material { 9.0 } else { 6.0 });
+    ui.p.fill(track, track.h / 2.0, c.track);
+    if value > 0.0 {
+        ui.p.fill(rect(track.x, track.y, (track.w * value).max(track.h), track.h), track.h / 2.0, c.accent);
+    }
+}
+
 pub fn volume_glyph(st: &State) -> char {
     let s = &st.sound;
     match (s.volume * 100.0) as u32 {
@@ -596,6 +613,18 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
     }
 }
 
+pub fn search_width(st: &State, ctx: Ctx) -> f32 {
+    use smooth_core::config::BarSearch;
+    match st.cfg.bar.bar_search {
+        BarSearch::Off => 0.0,
+        BarSearch::Icon => SLOT,
+        _ if ctx.w < 960.0 => SLOT,
+        BarSearch::Short => 108.0,
+        BarSearch::Long if ctx.w < 1280.0 => 108.0,
+        BarSearch::Long => 194.0,
+    }
+}
+
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let icon = st.cfg.bar.icon_size;
@@ -605,9 +634,32 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         if c.material && !st.cfg.bar.classic { ui.p.circle(a.cx(), a.cy(), 19.0, c.well); }
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
         let s = ui.spot(a, "Пуск", 11.0, Act::Toggle(What::Start));
-        s.alt = Act::Open(What::Menu(Menu::Power));
+        s.alt = Act::Open(What::Menu(Menu::StartTools));
         s.pic = Some(START.into());
     });
+    let search = search_width(st, ctx);
+    if search > 0.0 {
+        f.add(search, |ui, r| {
+            let b = r.center(r.w - 6.0, 32.0);
+            let name = tr("Search");
+            let glyph = if search == SLOT {
+                b.center(16.0, 16.0)
+            } else {
+                ui.p.fill(b, 16.0, if c.material { c.well } else { c.text.alpha(0.10) });
+                let mut inner = b.inset(12.0, 0.0);
+                let glyph = inner.cut_left(16.0).center(14.0, 14.0);
+                inner.cut_left(9.0);
+                ui.text(name, inner, 13.0, 400, c.dim);
+                glyph
+            };
+            const SEARCH_ICON: &str = "bar:search";
+            ui.out.sprites.push(Sprite { key: SEARCH_ICON.into(), r: glyph, draw: Drawn::Glyph(g::SEARCH, c.text), magnify: true });
+            let s = ui.spot(b, name, 16.0, Act::OpenSearch);
+            s.pic = Some(SEARCH_ICON.into());
+            s.tip = Some(tr("Search apps, files and the web").into());
+            s.alt = Act::Open(What::Menu(Menu::Bar));
+        });
+    }
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {

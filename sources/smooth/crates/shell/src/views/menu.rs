@@ -101,6 +101,17 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             ]);
             v
         }
+        Menu::StartTools => {
+            let mut tools = vec![
+                i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
+                i(g::APPS, tr("Windows settings"), Act::Url("ms-settings:".into())),
+                i(g::FOLDER, tr("File Explorer"), Act::Tool(crate::rustshell::Tool::Explorer)),
+                i(g::SPEED, tr("Task Manager"), Act::Tool(crate::rustshell::Tool::Tasks)),
+                None,
+            ];
+            tools.extend(items(st, monitor, &Menu::Power));
+            tools
+        }
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),

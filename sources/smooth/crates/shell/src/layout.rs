@@ -13,9 +13,23 @@ pub const MARGIN: f32 = 8.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 pub const CLASSIC_H: f32 = 50.0;
-pub fn strip(st: &State) -> f32 { if st.cfg.bar.classic { CLASSIC_H } else { STRIP } }
+pub fn edge_gap(st: &State) -> f32 {
+    use smooth_core::config::EdgeGap;
+    match st.cfg.bar.edge_gap {
+        EdgeGap::Small => 3.0,
+        EdgeGap::Normal => MARGIN,
+        EdgeGap::Large => 16.0,
+    }
+}
+pub fn strip(st: &State) -> f32 { if st.cfg.bar.classic { CLASSIC_H } else { STRIP + edge_gap(st) - MARGIN } }
 pub fn classic_rect(st: &State, ctx: Ctx) -> Rect {
     rect(0.0, if st.cfg.bar.edge == Edge::Bottom { ctx.h - CLASSIC_H } else { 0.0 }, ctx.w, CLASSIC_H)
+}
+
+/// Decorative backdrop only: does not participate in work-area reservation or hit testing.
+pub fn edge_blur_rect(st: &State, ctx: Ctx) -> Rect {
+    let h = (strip(st) + 52.0).min(ctx.h).max(0.0);
+    rect(0.0, if st.cfg.bar.edge == Edge::Bottom { ctx.h - h } else { 0.0 }, ctx.w, h)
 }
 
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
@@ -38,7 +52,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let n = st.tasks_on(ctx.monitor).len();
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
+        let (least, room) = (10.0 + bar::SLOT + bar::search_width(st, *ctx), ctx.w - MARGIN * 2.0 - others);
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
@@ -79,6 +93,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             result.push(place(i, x));
         }
         result.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+        if st.cfg.bar.free_position { free_places(st, *ctx, &mut result, None); }
         return result;
     }
     let mut placed = row(&items, ctx.w, gap);
@@ -93,7 +108,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         placed = grow(&placed, i, s.0, hold, ctx.w, gap, MARGIN);
     }
     let bottom = st.cfg.bar.edge == Edge::Bottom;
-    let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
+    let line = if bottom { ctx.h - edge_gap(st) - bar::PILL_H / 2.0 } else { edge_gap(st) + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {
         let rest = if p.kind == Island::Pill { bar::PILL_H } else { bar::height(st) };
         let h = match grown {
@@ -112,7 +127,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
 /// Apply saved fractional centres to the fitted row. The drag itself is only a preview;
 /// the final solution is saved once by the input handler at mouse release.
 pub fn free_places(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], held: Option<(Island, f32)>) -> bool {
-    let gap = if st.pal.material { 4.0 } else { GAP };
+    let gap = if st.cfg.bar.classic { 2.0 } else if st.pal.material { 4.0 } else { GAP };
     let mut targets: Vec<_> = places.iter().map(|(i, r)| {
         let centre = held.filter(|h| h.0 == *i).map(|h| h.1).or_else(|| st.cfg.bar.island_positions.get(i).map(|x| *x * ctx.w)).unwrap_or(r.cx());
         Placed { kind: *i, x: centre - r.w * 0.5, w: r.w }
@@ -138,6 +153,24 @@ pub fn expand_free(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, owner
     *places = next;
     true
 }
+/// In free placement Start still morphs from its own island, even on a crowded screen.
+pub fn expand_free_start(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, size: (f32, f32)) -> bool {
+    let size = (size.0.min(ctx.w - 2.0 * MARGIN), size.1.min(ctx.h - 2.0 * MARGIN));
+    if expand_free(st, ctx, places, Island::Apps, size) { return true; }
+    let Some((_, original)) = places.iter().find(|p| p.0 == Island::Apps).copied() else { return false; };
+    let gap = if st.pal.material { 4.0 } else { GAP };
+    let mut row: Vec<_> = places.iter().map(|(i, r)| Placed { kind: *i, x: r.x, w: r.w }).collect();
+    row.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let grown = grow(&row, Island::Apps, size.0, 0.5, ctx.w, gap, MARGIN);
+    let next = grown.into_iter().filter_map(|p| {
+        let (_, r) = places.iter().find(|(i, _)| *i == p.kind)?;
+        let h = if p.kind == Island::Apps { size.1 } else { r.h };
+        let y = if p.kind == Island::Apps && st.cfg.bar.edge == Edge::Bottom { original.bottom() - h } else { r.y };
+        Some((p.kind, rect(p.x, y, p.w, h)))
+    }).collect();
+    *places = next;
+    true
+}
 /// Keep every visible neighbour of Start. Use the spare space on each side
 /// independently, so a wide clock or player cannot push the other end off screen.
 /// On a narrow display leave the dock intact and put Start on a separate row.
@@ -149,8 +182,8 @@ pub fn spread_start(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], size: (
     let right = space(&places[at + 1..]);
     // Never squeeze the search results or let an asymmetric dock shove Start off centre.
     let width = size.0;
-    let x = (ctx.w - width) / 2.0;
-    if x < left || ctx.w - x - width < right {
+    let center = (ctx.w - width) / 2.0;
+    if left + width + right > ctx.w {
         // If the full-width panel cannot fit between the neighbours, keep their original
         // sizes and spread the collapsed dock, then open a separate centred popover.
         let total = places.iter().map(|p| p.1.w).sum::<f32>();
@@ -166,6 +199,7 @@ pub fn spread_start(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], size: (
         }
         return false;
     }
+    let x = center.clamp(left, ctx.w - width - right);
     let (before, tail) = places.split_at_mut(at);
     let (start, after) = tail.split_first_mut().unwrap();
     let r = &mut start.1;
@@ -191,12 +225,22 @@ pub fn spread_start(st: &State, ctx: Ctx, places: &mut [(Island, Rect)], size: (
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
     let gap = if st.cfg.bar.magnify && !st.cfg.bar.classic { 16.0 } else { 10.0 };
-    let inset = if st.cfg.bar.classic { CLASSIC_H.max(bar::pill_height(st)) + gap } else { MARGIN + bar::pill_height(st) + gap };
+    let inset = if st.cfg.bar.classic { CLASSIC_H.max(bar::pill_height(st)) + gap } else { edge_gap(st) + bar::pill_height(st) + gap };
     let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
     let h = size.1.min((ctx.h - inset - MARGIN).max(1.0));
     let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
     let y = if st.cfg.bar.edge == Edge::Bottom { ctx.h - inset - h } else { inset };
     rect(x, y, w, h)
+}
+
+/// Floating Start and search are centred on the owning monitor, independent of the icon position.
+/// The explicit button-anchored mode remains available when floating panels are disabled.
+pub fn start_popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32), separate: bool) -> Rect {
+    // A custom Classic layout follows its own Start button, like a left/right
+    // aligned Windows taskbar. Centred Classic and floating Islands stay centred.
+    let centered = separate || if st.cfg.bar.classic { !st.cfg.bar.free_position } else { st.cfg.bar.floating_panels };
+    let anchor = if centered { rect(ctx.w * 0.5, 0.0, 0.0, 0.0) } else { from };
+    popover(st, ctx, anchor, size)
 }
 
 /// A panel of size `s` that floats next to `from`, away from the edge.
@@ -231,6 +275,25 @@ mod tests {
         Gfx::fonts().unwrap()
     }
     #[test]
+    fn edge_blur_follows_monitor_edge_without_changing_reserved_strip() {
+        for (w, h) in [(1920.0, 1080.0), (1080.0, 1920.0), (80.0, 45.0)] {
+            let (ctx, mut st) = screen(w, h);
+            for classic in [false, true] {
+                st.cfg.bar.classic = classic;
+                for edge in [Edge::Top, Edge::Bottom] {
+                    st.cfg.bar.edge = edge;
+                    let before = strip(&st);
+                    st.cfg.bar.edge_blur = true;
+                    let r = edge_blur_rect(&st, ctx);
+                    assert_eq!(r.w, w);
+                    assert!(r.h <= h);
+                    assert_eq!(strip(&st), before);
+                    assert_eq!(if edge == Edge::Top { r.y } else { r.bottom() }, if edge == Edge::Top { 0.0 } else { h });
+                }
+            }
+        }
+    }
+    #[test]
     fn classic_taskbar_is_edge_to_edge_and_keeps_apps_and_tray_separate() {
         let sh = shared();
         for width in [1920.0, 1366.0, 800.0, 540.0] {
@@ -252,6 +315,27 @@ mod tests {
                 assert_eq!(parts, islands(&st, &sh, &mut ctx, Some((Island::Pill, (456.0, 700.0)))));
                 assert_eq!(st.cfg.bar.order, before);
             }
+        }
+    }
+
+    #[test]
+    fn classic_free_placement_moves_groups_without_changing_full_width_background() {
+        let sh = shared();
+        for w in [1080.0, 1920.0] {
+            let (mut ctx, mut st) = screen(w, 1080.0);
+            st.cfg.bar.order = vec![Island::Cpu, Island::Apps, Island::Status];
+            st.cfg.bar.switch_classic(true);
+            st.cfg.bar.free_position = true;
+            st.cfg.bar.island_positions.insert(Island::Apps, 0.28);
+            let normal = islands(&st, &sh, &mut ctx, None);
+            let app = normal.iter().find(|p| p.0 == Island::Apps).unwrap().1;
+            assert!((app.cx() - w * 0.28).abs() < 1.0);
+            let mut dragged = normal.clone();
+            assert!(free_places(&st, ctx, &mut dragged, Some((Island::Apps, w * 0.68))));
+            let app = dragged.iter().find(|p| p.0 == Island::Apps).unwrap().1;
+            assert!((app.cx() - w * 0.68).abs() < 1.0);
+            assert!(dragged.windows(2).all(|p| p[0].1.right() <= p[1].1.x + 0.1));
+            assert_eq!(classic_rect(&st, ctx).w, w);
         }
     }
 
@@ -360,6 +444,18 @@ mod tests {
         }
     }
     #[test]
+    fn free_start_grows_even_when_a_narrow_monitor_has_no_room_for_every_neighbour() {
+        let (ctx, mut st) = screen(1080.0, 1920.0);
+        st.cfg.bar.free_position = true;
+        let mut places = vec![(Island::Pill, rect(40.0, 1870.0, 280.0, 40.0)), (Island::Apps, rect(330.0, 1870.0, 310.0, 40.0)), (Island::Status, rect(650.0, 1870.0, 270.0, 40.0))];
+        let saved = st.cfg.bar.island_positions.clone();
+        assert!(expand_free_start(&st, ctx, &mut places, (800.0, 500.0)));
+        let r = places.iter().find(|p| p.0 == Island::Apps).unwrap().1;
+        assert_eq!((r.w, r.h, r.bottom()), (800.0, 500.0, 1910.0));
+        assert!(places.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+        assert_eq!(st.cfg.bar.island_positions, saved);
+    }
+    #[test]
     fn expanding_start_is_centred_and_spreads_both_sides() {
         for design in [smooth_core::config::Design::Liquid, smooth_core::config::Design::Material] {
             for edge in [Edge::Top, Edge::Bottom] {
@@ -381,6 +477,15 @@ mod tests {
         }
     }
     #[test]
+    fn asymmetric_start_can_grow_without_a_detached_popup() {
+        let (ctx, st) = screen(1920.0, 1080.0);
+        let mut places = vec![(Island::Pill, rect(20.0, 1030.0, 550.0, 40.0)), (Island::Cpu, rect(580.0, 1030.0, 180.0, 40.0)), (Island::Apps, rect(770.0, 1030.0, 220.0, 40.0)), (Island::Status, rect(1000.0, 1030.0, 280.0, 40.0))];
+        assert!(spread_start(&st, ctx, &mut places, (800.0, 500.0)));
+        assert_eq!(places[2].1.w, 800.0);
+        assert!(places.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+        assert!(places.iter().all(|p| p.1.x >= MARGIN && p.1.right() <= ctx.w - MARGIN));
+    }
+    #[test]
     fn wide_or_asymmetric_dock_keeps_all_islands_and_centres_a_separate_start() {
         let (ctx, st) = screen(1080.0, 1920.0);
         let mut places = vec![(Island::Pill, rect(40.0, 1870.0, 280.0, 40.0)), (Island::Apps, rect(330.0, 1870.0, 310.0, 40.0)), (Island::Status, rect(650.0, 1870.0, 270.0, 40.0))];
@@ -393,6 +498,47 @@ mod tests {
         let r = popover(&st, ctx, rect(ctx.w * 0.5, 0.0, 0.0, 0.0), (640.0, 700.0));
         assert_eq!(r.cx(), ctx.w * 0.5);
         assert!(r.bottom() < places[0].1.y);
+    }
+    #[test]
+    fn floating_start_and_search_are_centered_on_each_display() {
+        for (w, h) in [(1920.0, 1080.0), (1080.0, 1920.0)] {
+            let (ctx, mut st) = screen(w, h);
+            for edge in [Edge::Top, Edge::Bottom] {
+                st.cfg.bar.edge = edge;
+                for (classic, floating) in [(false, true), (true, false)] {
+                    st.cfg.bar.classic = classic;
+                    st.cfg.bar.floating_panels = floating;
+                    for button_x in [80.0, w * 0.4, w - 80.0] {
+                        for size in [(640.0, 610.0), (800.0, 475.0)] {
+                            let r = start_popover(&st, ctx, rect(button_x, 0.0, 32.0, 32.0), size, false);
+                            assert_eq!(r.cx(), w * 0.5);
+                            assert!(r.x >= MARGIN && r.right() <= w - MARGIN && r.y >= 0.0 && r.bottom() <= h);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn custom_classic_start_follows_its_button_on_both_displays() {
+        for (w, h) in [(1920.0, 1080.0), (1080.0, 1920.0)] {
+            let (ctx, mut st) = screen(w, h);
+            st.cfg.bar.classic = true;
+            st.cfg.bar.free_position = true;
+            for edge in [Edge::Top, Edge::Bottom] {
+                st.cfg.bar.edge = edge;
+                for floating in [false, true] {
+                    st.cfg.bar.floating_panels = floating;
+                    for size in [(640.0, 610.0), (800.0, 475.0)] {
+                        let left = start_popover(&st, ctx, rect(20.0, 0.0, 32.0, 32.0), size, false);
+                        let right = start_popover(&st, ctx, rect(w - 52.0, 0.0, 32.0, 32.0), size, false);
+                        assert_eq!(left.x, MARGIN);
+                        assert_eq!(right.right(), w - MARGIN);
+                        assert!(left.cx() < w * 0.5 && right.cx() > w * 0.5);
+                    }
+                }
+            }
+        }
     }
     #[test]
     fn start_and_search_share_an_anchor() {

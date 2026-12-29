@@ -42,6 +42,15 @@ impl App {
             }
             // It must not take the keyboard from whatever the screenshot is for.
             Act::Open(What::Shot) => self.open_soft(What::Shot, at.monitor, at.from),
+            Act::OpenSearch => {
+                self.open(What::Start, Some(at.monitor), Some(at.from));
+                self.st.search_only = true;
+                self.st.scope = SearchScope::All;
+                self.st.drafts.insert(Field::Search, TextBox::default());
+                (self.st.results, self.st.selected) = (vec![], 0);
+                self.set_field(Some(Field::Search));
+                self.dirty |= topic::VIEW;
+            }
             Act::Open(w) => {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
@@ -396,6 +405,14 @@ impl App {
                     self.say(tr("That did not work"), &e.message());
                 }
                 self.st.autostart = crate::install::autostart();
+                self.dirty |= topic::VIEW;
+            }
+            Act::DefaultExplorer(on) => {
+                if self.run.trial || self.run.hands_off { return; }
+                if let Err(e) = crate::install::set_default_explorer(on) {
+                    self.say(tr("That did not work"), &e.message());
+                }
+                self.st.default_explorer = crate::install::default_explorer();
                 self.dirty |= topic::VIEW;
             }
             Act::ClaudeSetup => {

@@ -49,6 +49,113 @@ pub fn set_autostart(on: bool) -> Done {
     }
 }
 
+const DIRECTORY_SHELL: &str = r"Software\Classes\Directory\shell";
+const DIRECTORY_VERB: &str = "RustShell.OpenDirectory";
+const DIRECTORY_OWNER: &str = "RustShell.Directory.v1";
+
+/// Only ordinary filesystem folders. Do not change Folder (virtual shell namespaces),
+/// Explorer's built-in open verb, or Winlogon. No elevation.
+fn directory_verb(shell: &str) -> String { format!(r"{shell}\{DIRECTORY_VERB}") }
+fn directory_owned(shell: &str) -> bool {
+    util::reg_text(HKEY_CURRENT_USER, &directory_verb(shell), "RustShellOwner").as_deref() == Some(DIRECTORY_OWNER)
+}
+fn directory_active(shell: &str) -> bool {
+    util::reg_text(HKEY_CURRENT_USER, shell, "").is_some_and(|v| v.eq_ignore_ascii_case(DIRECTORY_VERB))
+}
+pub fn default_explorer() -> bool { directory_owned(DIRECTORY_SHELL) && directory_active(DIRECTORY_SHELL) }
+
+fn restore_directory(shell: &str) -> Done {
+    let verb = directory_verb(shell);
+    if !directory_owned(shell) {
+        if directory_active(shell) { return Err(wrong("RustShell folder registration is missing its recovery record")); }
+        return Ok(());
+    }
+    // A user or another app may have changed the default since activation. Never undo that.
+    if directory_active(shell) {
+        match util::reg_u32(HKEY_CURRENT_USER, &verb, "PreviousPresent") {
+            Some(1) => {
+                let previous = util::reg_text(HKEY_CURRENT_USER, &verb, "PreviousDefault").ok_or_else(|| wrong("Missing previous folder handler"))?;
+                util::reg_set_text(HKEY_CURRENT_USER, shell, "", &previous)?;
+                if util::reg_text(HKEY_CURRENT_USER, shell, "").as_deref() != Some(&previous) {
+                    return Err(wrong("Could not restore the previous folder handler"));
+                }
+            }
+            Some(0) => {
+                util::reg_delete(HKEY_CURRENT_USER, shell, "");
+                if util::reg_bytes(HKEY_CURRENT_USER, shell, "").is_some() { return Err(wrong("Could not restore the previous folder handler")); }
+            }
+            _ => return Err(wrong("Missing folder handler recovery record")),
+        }
+    }
+    util::reg_delete_tree(HKEY_CURRENT_USER, &verb);
+    if directory_owned(shell) { return Err(wrong("Could not remove RustShell folder registration")); }
+    Ok(())
+}
+
+fn register_directory(shell: &str, exe: &Path) -> Done {
+    if !exe.is_absolute() || !exe.is_file() || exe.to_string_lossy().contains('"') { return Err(wrong("RustShell executable not found")); }
+    let verb = directory_verb(shell);
+    let command = format!(r#""{}" --files "%1""#, exe.display());
+    if !directory_owned(shell) {
+        if directory_active(shell) || util::reg_keys(HKEY_CURRENT_USER, shell).iter().any(|k| k.eq_ignore_ascii_case(DIRECTORY_VERB)) {
+            return Err(wrong("An unowned folder registration already exists"));
+        }
+        let previous = util::reg_text(HKEY_CURRENT_USER, shell, "");
+        util::reg_set_u32(HKEY_CURRENT_USER, &verb, "PreviousPresent", previous.is_some() as u32)?;
+        if let Some(p) = previous.as_deref() { util::reg_set_text(HKEY_CURRENT_USER, &verb, "PreviousDefault", p)?; }
+        util::reg_set_text(HKEY_CURRENT_USER, &verb, "RustShellOwner", DIRECTORY_OWNER)?;
+    } else if !directory_active(shell) {
+        // Preserve the newer default chosen by the user, not an outdated backup.
+        restore_directory(shell)?;
+        return register_directory(shell, exe);
+    }
+    let apply = (|| {
+        util::reg_set_text(HKEY_CURRENT_USER, &verb, "", "Open in RustShell")?;
+        util::reg_set_text(HKEY_CURRENT_USER, &format!(r"{verb}\command"), "", &command)?;
+        util::reg_set_text(HKEY_CURRENT_USER, shell, "", DIRECTORY_VERB)?;
+        if !directory_active(shell) { return Err(wrong("Could not register RustShell as folder handler")); }
+        Ok(())
+    })();
+    if apply.is_err() { let _ = restore_directory(shell); }
+    apply
+}
+
+/// Changes just the current user's default action for filesystem folders.
+pub fn set_default_explorer(on: bool) -> Done {
+    let result = if on { register_directory(DIRECTORY_SHELL, &exe()) } else { restore_directory(DIRECTORY_SHELL) };
+    // Refresh Explorer's association cache without restarting it.
+    use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None); }
+    result
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "writes only a disposable HKCU test key"]
+fn folder_handler_restores_exact_default_and_respects_external_changes() -> Done {
+    let shell = format!(r"Software\RustShell\FolderAssocTest-{}", std::process::id());
+    assert!(util::reg_keys(HKEY_CURRENT_USER, &shell).is_empty());
+    let exe = exe();
+    let result: Done = (|| {
+        // Missing value, empty string and a pre-existing verb are distinct.
+        for prior in [None, Some(""), Some("other-editor")] {
+            if let Some(p) = prior { util::reg_set_text(HKEY_CURRENT_USER, &shell, "", p)?; }
+            register_directory(&shell, &exe)?;
+            assert!(directory_active(&shell));
+            register_directory(&shell, &exe)?;
+            restore_directory(&shell)?;
+            assert_eq!(util::reg_text(HKEY_CURRENT_USER, &shell, "").as_deref(), prior);
+        }
+        register_directory(&shell, &exe)?;
+        util::reg_set_text(HKEY_CURRENT_USER, &shell, "", "new-editor")?;
+        restore_directory(&shell)?;
+        assert_eq!(util::reg_text(HKEY_CURRENT_USER, &shell, "").as_deref(), Some("new-editor"));
+        Ok(())
+    })();
+    util::reg_delete_tree(HKEY_CURRENT_USER, &shell);
+    result
+}
+
 fn folder(var: &str, rest: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(var).unwrap_or_default()).join(rest)
 }
@@ -130,6 +237,7 @@ pub fn uninstall() -> Done {
     taskbar::restore();
     let _ = claude_undo();
     set_autostart(false)?;
+    set_default_explorer(false)?;
     let _ = std::fs::remove_file(shortcut());
     if exe() == to {
         crate::update::clean();

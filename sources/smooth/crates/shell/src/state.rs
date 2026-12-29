@@ -45,6 +45,7 @@ pub enum What {
     Carried(isize),
     Menu(Menu),
     Tip(String),
+    Level,
     Settings(Page),
     Welcome(u8),
 }
@@ -67,6 +68,7 @@ pub enum Menu {
     Uninstall(String),
     File(String),
     Bar,
+    StartTools,
     Power,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
@@ -157,6 +159,7 @@ impl SearchScope {
 #[derive(Clone)]
 pub enum Act {
     Scope(SearchScope),
+    OpenSearch,
     ToggleDesktop,
     InputLayout(isize),
     Tool(crate::rustshell::Tool),
@@ -233,6 +236,7 @@ pub enum Act {
     Town(Town),
     Set(Change),
     Autostart(bool),
+    DefaultExplorer(bool),
     ClaudeSetup,
     Update,
     ColorPicker,
@@ -405,6 +409,9 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    pub level_monitor: Option<isize>,
+    pub brightness_level: Option<f32>,
+    pub sound_ready: bool,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -430,6 +437,8 @@ pub struct State {
     pub drafts: BTreeMap<Field, TextBox>,
     pub field: Option<Field>,
     pub scope: SearchScope,
+    /// A taskbar search begins with an empty view, not the Start menu.
+    pub search_only: bool,
     pub results: Vec<Hit>,
     /// What the list of copied things shows, and which part of them.
     pub clips: Vec<u64>,
@@ -444,6 +453,7 @@ pub struct State {
     pub main: isize,
     pub claude_ready: bool,
     pub autostart: bool,
+    pub default_explorer: bool,
 }
 
 impl State {
@@ -497,6 +507,9 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            level_monitor: None,
+            brightness_level: None,
+            sound_ready: false,
             tray: vec![],
             weather: None,
             towns: vec![],
@@ -519,6 +532,7 @@ impl State {
             drafts: Default::default(),
             field: None,
             scope: SearchScope::All,
+            search_only: false,
             results: vec![],
             clips: vec![],
             sort: Sort::All,
@@ -530,6 +544,7 @@ impl State {
             main: 0,
             claude_ready: false,
             autostart: false,
+            default_explorer: false,
         }
     }
     pub fn today(&self) -> Date {
@@ -618,11 +633,22 @@ impl State {
             own
         }
     }
+    pub fn level_visible(&self, monitor: isize) -> bool {
+        self.cfg.bar.level_popup && self.level_monitor == Some(monitor) && self.volume_until.is_some_and(|t| t > Instant::now())
+    }
+
+    pub fn show_level(&mut self, monitor: isize, brightness: Option<f32>) {
+        if brightness.is_some() && !self.cfg.bar.level_popup { return; }
+        self.level_monitor = Some(monitor);
+        self.brightness_level = brightness;
+        self.volume_until = Some(Instant::now() + std::time::Duration::from_millis(1500));
+    }
+
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
         let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
         let shot = self.shot.map(|s| s.until).filter(|t| *t > now);
-        if self.volume_until.is_some_and(|t| t > now) {
+        if (!self.cfg.bar.level_popup || self.level_monitor.is_none()) && self.brightness_level.is_none() && self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume
         } else if shot.is_some() && shot > toast {
             // Of these two whichever came last.

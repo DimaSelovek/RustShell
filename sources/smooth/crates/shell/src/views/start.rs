@@ -41,8 +41,8 @@ fn pinned_height(st: &State, cap: bool) -> f32 {
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let extra = if st.pal.material { 38.0 } else { 0.0 };
-    if searching(st) {
-        let list = (st.results.len().min(ROWS) as f32 * ROW).max(CARD + 3.0 * LINE);
+    if searching(st) || st.search_only {
+        let list = (st.results.len().min(ROWS) as f32 * ROW).max(if st.search_only { ROWS as f32 * ROW } else { CARD + 3.0 * LINE });
         // Enough for any of them, so that it stays as it is while going through the list.
         let list = st.results.iter().take(ROWS).map(|h| CARD + h.more.len() as f32 * LINE).fold(list, f32::max);
         return (800.0f32.min(ctx.w - 24.0), PAD + 48.0 + 12.0 + extra + list + 12.0 + 20.0 + PAD);
@@ -81,6 +81,7 @@ pub fn draw(ui: &mut Ui) {
     if searching(st) {
         return results(ui, a);
     }
+    if st.search_only { return; }
     let mut foot = a.cut_bottom(40.0);
     a.cut_bottom(10.0);
     let list = pinned_height(st, false)
