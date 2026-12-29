@@ -19,6 +19,8 @@ Windows 11 x64 · single RustShell.exe · Material Expressive / Liquid
 - Процессор, ОЗУ и GPU объединяются в один островок без дублирования. Каждый показатель открывает свои детали, GPU можно исключить из группы. / CPU, RAM and GPU now share one island with independent detail actions and an optional GPU toggle.
 - Исправлена атрибуция нагрузки дочерних программ: самостоятельный процесс AMD не записывается на CMD или PowerShell. / Independent child processes no longer incorrectly attribute GPU, CPU and memory usage to an orphan or interactive command shell.
 - Убран дублирующий выбор сторонних системных программ; встроенные Проводник и Диспетчер задач управляются прежними переключателями. / Removed the redundant Programs section; integrated Explorer and Task Manager toggles are unchanged.
+- Добавлены новые плитки быстрых настроек, папки и список A–Z в «Пуске», OCR, QR-коды, почасовая погода, уведомления о загрузках, бейджи и прогресс копирования, сенсорное управление. / Quick settings tiles, Start folders and A–Z, OCR, QR codes, hourly weather, download notices, app badges and copy progress, touch handling.
+- Preview: Windows 11 x64; ARM64, глобальная замена диалогов выбора файлов и explorer.exe не включены. Игровые сценарии и батарея ноутбука на реальном устройстве ещё не проверены. / Preview: Windows 11 x64; no ARM64 package, global file-dialog replacement or explorer.exe replacement. Live game and laptop-battery testing remain outstanding.
 
 ## RustShell 0.4.1 Preview
 

@@ -1,12 +1,19 @@
-# RustShell Material Expressive — 0.5.0 Preview candidate — Windows 11 x64
+# RustShell Material Expressive — 0.5.0 Preview — Windows 11 x64
 
 <p align="center"><a href="README.md">Русский</a> | <a href="README.en.md"><strong>English</strong></a></p>
 
-**Latest published version: 0.4.1.** This 0.5.0 branch is a candidate; see [CHANGELOG.md](CHANGELOG.md).
+**Current version: 0.5.0 Preview.** Windows 11 x64; no ARM64 package yet.
 
-**[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.4.1/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.4.1) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Changelog](CHANGELOG.md) · [Build instructions](#credits-and-building)
+**[⬇ Download RustShell.exe for Windows 11 x64](https://github.com/DimaSelovek/RustShell/releases/download/v0.5.0/RustShell.exe)** · [Release](https://github.com/DimaSelovek/RustShell/releases/tag/v0.5.0) · [Source](https://github.com/DimaSelovek/RustShell/tree/main) · [Changelog](CHANGELOG.md) · [Build instructions](#credits-and-building)
 
-**New in 0.4.1** — Mica for islands and windows, progressive taskbar blur, a single volume indicator and faster access to downloads from other apps.
+**New in 0.5.0** — Smooth 0.7.0 integrated while retaining Classic/Islands, Liquid/Material, Mica, progressive blur, Explorer and Task Manager.
+
+- Taskbar on any of four edges; independent island placement per monitor and mode, with an off switch for every island.
+- CPU, RAM and GPU in one island (optional GPU); GPU temperature, VRAM and per-process usage.
+- Virtual desktops, Win+X, laptop and Bluetooth battery levels, opt-in song lyrics, Start folders and alphabetical app list.
+- More quick settings tiles, typo/layout-aware search, QR codes, OCR, hourly weather, download notices and app badges.
+- Encrypted clipboard history, secret filtering and notification privacy controls. Removed the redundant third-party program chooser.
+- Stability: fixed clipped volume/brightness overlays, hidden island layout and incorrect GPU process attribution. See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 Classic Start follows its button when freely positioned; in Islands mode it expands from the apps group when floating panels are off. Classic and Islands save their placement independently. For the standard layout, enable “Start above its button” to keep islands in place. Right-click Start for quick tools or click the clock for a monthly calendar and daily agenda.
 
@@ -121,7 +128,7 @@ Task Manager may ask whether it should remain in the tray on first close. Choose
 
 Search uses WinRust's index when available, supplemented by Windows Search. If WinRust returns no matches, up to 1024 top-level entries in each of Desktop, Downloads and Documents are checked. Redirected folders may not be found. The NTFS indexing service is not bundled.
 
-Win+V, Win+S and Win+Tab remain with Windows. Native shortcuts may take precedence in fullscreen games or elevated windows. Replacement works only while RustShell is running. It does not install WinRust, add autostart without explicit opt-in, or replace explorer.exe. Panel language follows the Windows language and can be changed manually under General. WinRust applications use their own appearance and Windows language.
+Win+V and Win+S can be enabled separately in Shortcuts; Win+Tab remains with Windows. Native shortcuts may take precedence in fullscreen games or elevated windows. Replacement works only while RustShell is running. It does not install WinRust, add autostart without explicit opt-in, or replace explorer.exe. Panel language follows the Windows language and can be changed manually under General. WinRust applications use their own appearance and Windows language.
 
 The Saved panel has a fixed height when switching tabs or adding entries. If clipboard history is disabled, enable it from the button in the empty list; copied data stays local.
 
@@ -129,9 +136,9 @@ Panel configuration is stored in %LOCALAPPDATA%\RustShell\Preview. Clipboard his
 
 ## Credits and building
 
-The shell is based on [Smooth](https://github.com/fursonek/smooth/tree/54532c464760170e32c128003fa35e560bff170e) (GPL-3.0-only) and [WinRust](https://github.com/HuhDept/WinRust/tree/6c141464bc0a1adb63ffa5019b7eaadcb4c51c10) (MIT OR Apache-2.0). The modified RustShell shell is distributed under GPL-3.0-only. Project licenses are included.
+The shell is based on [Smooth](https://github.com/fursonek/smooth/tree/2af463db7d2f336667e2112b9eeb0d518ac9e263) (GPL-3.0-only) and [WinRust](https://github.com/HuhDept/WinRust/tree/6c141464bc0a1adb63ffa5019b7eaadcb4c51c10) (MIT OR Apache-2.0). The modified RustShell shell is distributed under GPL-3.0-only. Project licenses are included.
 
-Building requires Git, Rust MSVC x64 (tested with 1.101.0), Visual Studio Build Tools with C++ and Windows SDK. Run .\build.ps1 in PowerShell from the repository root. The output is RustShell-0.4.1-Expressive\RustShell.exe.
+Building requires Git, Rust MSVC x64 (tested with 1.101.0), Visual Studio Build Tools with C++ and Windows SDK. Run .\build.ps1 in PowerShell from the repository root. The output is RustShell-0.5.0-Expressive\RustShell.exe.
 
 Source trees are included in the repository. The [RustShell panel](sources/smooth/crates/shell/src) uses the [file manager](sources/WinRust/plugins/rust-explorer) and [task manager](sources/WinRust/plugins/rtaskmgr-win32) as local dependencies. The build script compiles sources from sources/. Patches in patches/ compare version 0.3.3 with upstream projects. Cargo downloads dependencies on the first build. Use -Offline to build from local sources and Cargo cache. Use -Test to run tests; some require an interactive Windows session.
 

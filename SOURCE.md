@@ -1,8 +1,8 @@
-# RustShell 0.5.0 Preview candidate
+# RustShell 0.5.0 Preview
 
 The main branch includes the modified Rust sources in sources/smooth and sources/WinRust. The Smooth 0.7.0 revision is integrated via a three-way merge from the previous 54532c4 base, retaining RustShell's existing local modifications. Build directly from these directories using the root build script. The patches directory records the original 0.3.3 changes and is not applied during builds.
 
-The source trees and patches are included in the automatically generated GitHub archives for the planned v0.5.0 tag. The optional local package script can create a custom source archive. The unrelated WinRust moderation test data is excluded. No Cargo caches, local profiles or private build logs are included.
+The source trees and patches are included in the automatically generated GitHub archives for the v0.5.0 tag. The optional local package script can create a custom source archive. The unrelated WinRust moderation test data is excluded. No Cargo caches, local profiles or private build logs are included.
 
 | Project | Revision | License |
 | --- | --- | --- |
